@@ -1,0 +1,16 @@
+{
+  "base": {
+    "checkpoint": "models/progen2-base",
+    "rows": 874,
+    "targets": 51,
+    "token_weighted_nll": 1.3247851650609255,
+    "target_macro_nll": 1.3221111757332398
+  },
+  "trained": {
+    "checkpoint": "/home/yuntae/genAI/MAGE_human_targets/runs/human_targets_20261126_124050/best_epoch_2",
+    "rows": 874,
+    "targets": 51,
+    "token_weighted_nll": 0.5407562567135675,
+    "target_macro_nll": 0.5506256773783003
+  }
+}

@@ -1,0 +1,46 @@
+/home/yuntae/.conda/envs/pdl1-mage/lib/python3.11/site-packages/transformers/utils/generic.py:260: FutureWarning: `torch.utils._pytree._register_pytree_node` is deprecated. Please use `torch.utils._pytree.register_pytree_node` instead.
+  torch.utils._pytree._register_pytree_node(
+{"stage": "start", "base": "/home/yuntae/genAI/MAGE_human_targets/runs/human_targets_20261126_124050/best_epoch_2", "split": "/home/yuntae/genAI/MAGE_human_targets/data/split_seed42_z4y18d35", "seed": 42, "rank": 8, "alpha": 16, "dropout": 0.05, "lr": 1e-05, "accumulation": 8, "epochs": 2, "target_layers": 54, "time": "2026-11-27T13:38:30.222679+09:00", "run": "/home/yuntae/genAI/MAGE_human_targets/runs/lora_9m5z07y3"}
+{"stage": "baseline", "target_macro_nll": 0.4854150259111316, "token_weighted_nll": 0.5105185254480272, "time": "2026-11-27T13:38:43.442810+09:00", "run": "/home/yuntae/genAI/MAGE_human_targets/runs/lora_9m5z07y3"}
+{"stage": "freeze_verified", "trainable_parameters": 1990656, "time": "2026-11-27T13:38:44.504276+09:00", "run": "/home/yuntae/genAI/MAGE_human_targets/runs/lora_9m5z07y3"}
+epoch 1: 800/15476
+epoch 1: 1600/15476
+epoch 1: 2400/15476
+epoch 1: 3200/15476
+epoch 1: 4000/15476
+epoch 1: 4800/15476
+epoch 1: 5600/15476
+epoch 1: 6400/15476
+epoch 1: 7200/15476
+epoch 1: 8000/15476
+epoch 1: 8800/15476
+epoch 1: 9600/15476
+epoch 1: 10400/15476
+epoch 1: 11200/15476
+epoch 1: 12000/15476
+epoch 1: 12800/15476
+epoch 1: 13600/15476
+epoch 1: 14400/15476
+epoch 1: 15200/15476
+{"stage": "validation", "epoch": 1, "adapter": "/home/yuntae/genAI/MAGE_human_targets/runs/lora_9m5z07y3/adapter_epoch_1", "target_macro_nll": 0.5175255740457265, "token_weighted_nll": 0.5498351112380049, "time": "2026-11-27T13:52:36.116636+09:00", "run": "/home/yuntae/genAI/MAGE_human_targets/runs/lora_9m5z07y3"}
+epoch 2: 800/15476
+epoch 2: 1600/15476
+epoch 2: 2400/15476
+epoch 2: 3200/15476
+epoch 2: 4000/15476
+epoch 2: 4800/15476
+epoch 2: 5600/15476
+epoch 2: 6400/15476
+epoch 2: 7200/15476
+epoch 2: 8000/15476
+epoch 2: 8800/15476
+epoch 2: 9600/15476
+epoch 2: 10400/15476
+epoch 2: 11200/15476
+epoch 2: 12000/15476
+epoch 2: 12800/15476
+epoch 2: 13600/15476
+epoch 2: 14400/15476
+epoch 2: 15200/15476
+{"stage": "validation", "epoch": 2, "adapter": "/home/yuntae/genAI/MAGE_human_targets/runs/lora_9m5z07y3/adapter_epoch_2", "target_macro_nll": 0.5168348535926078, "token_weighted_nll": 0.5503024355493672, "time": "2026-11-27T14:06:27.876936+09:00", "run": "/home/yuntae/genAI/MAGE_human_targets/runs/lora_9m5z07y3"}
+{"stage": "completed", "selected": "/home/yuntae/genAI/MAGE_human_targets/runs/human_targets_20261126_124050/best_epoch_2", "baseline_macro": 0.4854150259111316, "best_macro": 0.4854150259111316, "time": "2026-11-27T14:06:27.877021+09:00", "run": "/home/yuntae/genAI/MAGE_human_targets/runs/lora_9m5z07y3"}

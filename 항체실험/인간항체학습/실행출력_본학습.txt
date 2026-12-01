@@ -1,0 +1,16 @@
+/home/yuntae/.conda/envs/pdl1-mage/lib/python3.11/site-packages/transformers/utils/generic.py:260: FutureWarning: `torch.utils._pytree._register_pytree_node` is deprecated. Please use `torch.utils._pytree.register_pytree_node` instead.
+  torch.utils._pytree._register_pytree_node(
+/home/yuntae/.conda/envs/pdl1-mage/lib/python3.11/site-packages/transformers/utils/generic.py:260: FutureWarning: `torch.utils._pytree._register_pytree_node` is deprecated. Please use `torch.utils._pytree.register_pytree_node` instead.
+  torch.utils._pytree._register_pytree_node(
+[2026-11-26T12:40:33+09:00] 본학습 시작 | run=runs/human_targets_20261126_124029 | base=models/progen2-base | split=data/split_seed42_z4y18d35 | train=15476 valid=730 | seed=42 | epochs=5 lr=1e-05 accumulation=8 | GPU=NVIDIA GeForce RTX 5090
+Traceback (most recent call last):
+  File "/home/yuntae/genAI/MAGE_human_targets/train_human_targets.py", line 98, in <module>
+    (loss / group_tokens).backward()
+  File "/home/yuntae/.conda/envs/pdl1-mage/lib/python3.11/site-packages/torch/_tensor.py", line 648, in backward
+    torch.autograd.backward(
+  File "/home/yuntae/.conda/envs/pdl1-mage/lib/python3.11/site-packages/torch/autograd/__init__.py", line 353, in backward
+    _engine_run_backward(
+  File "/home/yuntae/.conda/envs/pdl1-mage/lib/python3.11/site-packages/torch/autograd/graph.py", line 824, in _engine_run_backward
+    return Variable._execution_engine.run_backward(  # Calls into the C++ engine to run the backward pass
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+KeyboardInterrupt

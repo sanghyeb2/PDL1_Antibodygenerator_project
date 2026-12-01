@@ -11,3 +11,5 @@
 항체실험/학습결과/** -text
 # Keep published generation artifacts byte-identical to recorded SHA-256 hashes.
 항체실험/공유결과/** -text -whitespace
+# Human-target experiment records keep their exact recorded bytes (SHA-256 in manifest.json).
+항체실험/인간항체학습/** -text

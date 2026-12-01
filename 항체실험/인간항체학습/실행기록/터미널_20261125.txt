@@ -1,0 +1,1393 @@
+Script started on 2026-11-25 16:45:54+09:00 [TERM="xterm-256color" TTY="/dev/pts/55" COLUMNS="314" LINES="91"]
+To run a command as administrator (user "root"), use "sudo <command>".
+See "man sudo_root" for details.
+
+[?2004h]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [7mecho "MAGE 작업 로그 확인 $(date -Is)"[27m
+[7mtail -n 5 "$(ls -t logs/terminal_*.log | head -n 1)"[27m[A]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ echo "MAGE 작업 로그 확인 $(date -Is)"
+tail -n 5 "$(ls -t logs/terminal_*.log | head -n 1)"
+[?2004lMAGE 작업 로그 확인 2026-11-25T16:48:07+09:00
+
+[?2004h]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [7mecho "MAGE 작업 로그 확인 $(date -Is)"[27m
+[7mtail -n 5 "$(ls -t logs/terminal_*.log | head -n 1)"[27m[A]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ echo "MAGE 작업 로그 확인 $(date -Is)"
+tail -n 5 "$(ls -t logs/terminal_*.log | head -n 1)"
+[?2004lMAGE 작업 로그 확인 2026-11-25T16:48:07+09:00
+[?2004h]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ (
+set -e
+cd ~/genAI/MAGE_human_targets
+export CUDA_DEVICE_ORDER=PCI_BUS_ID
+export CUDA_VISIBLE_DEVICES=0
+export PYTHONPATH="$HOME/genAI/PDL1_Antibodygenerator_project/항체실험/외부코드/progen2${PYTHONPATH:+:$PYTHONPATH}"
+
+[7mpython - <<'PY'[27m
+[7mimport csv[27m
+[7mimport gc[27m
+[7mimport math[27m
+[7mimport tempfile[27m
+[7mfrom datetime import datetime[27m
+[7mfrom pathlib import Path[27m
+
+[7mimport torch[27m
+[7mfrom tokenizers import Tokenizer[27m
+[7mfrom models.progen.modeling_progen import ProGenForCausalLM[27m
+
+[7mroot = Path.cwd()[27m
+[7msplits = sorted((root / "data").glob("split_seed42_*/train.csv"),[27m
+[7m                key=lambda p: p.stat().st_mtime, reverse=True)[27m
+[7mconfigs = list((root / "models/progen2-base").rglob("config.json"))[27m
+[7mif not splits or len(configs) != 1:[27m
+[7m    raise SystemExit("train.csv 또는 ProGen2-base config.json 경로를 확인하세요.")[27m
+[7mif not torch.cuda.is_available() or not torch.cuda.is_bf16_supported():[27m
+[7m    raise SystemExit("선택한 GPU의 CUDA/BF16 지원을 확인하세요.")[27m
+
+[7mtrain_csv = splits[0][27m
+[7mbase = configs[0].parent[27m
+[7mtok_path = (Path.home() / "genAI/PDL1_Antibodygenerator_project"[27m
+[7m            / "항체실험/외부코드/progen2/tokenizer.json")[27m
+[7mtok = Tokenizer.from_file(str(tok_path))[27m
+[7mtok.no_truncation()[27m
+[7mtok.no_padding()[27m
+[7mtok.add_special_tokens(["[LC]", "[SEP]"])[27m
+
+[7mwith train_csv.open(encoding="utf-8-sig", newline="") as f:[27m
+[7m    row = next(csv.DictReader(f))[27m
+[7mag, vh, vl = (row[k].strip() for k in ("antigen_seq", "VH_AA", "VL_AA"))[27m
+[7mids = tok.encode(f"{ag}[SEP]{vh}[LC]{vl}").ids[27m
+[7msep = ids.index(tok.token_to_id("[SEP]"))[27m
+[7mlc = ids.index(tok.token_to_id("[LC]"))[27m
+[7massert 0 < sep < lc < len(ids) - 1 and len(ids) <= 1024[27m
+
+[7mtorch.manual_seed(42)[27m
+[7mmodel = ProGenForCausalLM.from_pretrained(str(base), local_files_only=True).cuda()[27m
+[7massert max(ids) < model.get_input_embeddings().weight.shape[0], "토큰 ID가 모델 어휘 범위를 벗어났어요."[27m
+
+[7mx = torch.tensor([ids], device="cuda")[27m
+[7mlabels = x.clone()[27m
+[7mlabels[:, :sep + 1] = -100[27m
+[7moptimizer = torch.optim.AdamW(model.parameters(), lr=1e-5, foreach=False)[27m
+
+[7mprint("학습 파일:", train_csv, flush=True)[27m
+[7mprint("GPU:", torch.cuda.get_device_name(0), "| 입력 토큰:", len(ids), flush=True)[27m
+[7mmodel.train()[27m
+[7mwith torch.autocast("cuda", dtype=torch.bfloat16):[27m
+[7m    logits = model(input_ids=x, use_cache=False).logits[27m
+[7m    loss = torch.nn.functional.cross_entropy([27m
+[7m        logits[:, :-1].float().reshape(-1, logits.size(-1)),[27m
+[7m        labels[:, 1:].reshape(-1), ignore_index=-100,[27m
+[7m    )[27m
+[7mloss_value = loss.item()[27m
+[7mif not math.isfinite(loss_value):[27m
+[7m    raise RuntimeError(f"loss가 유한하지 않습니다: {loss_value}")[27m
+[7mloss.backward()[27m
+[7mtorch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)[27m
+[7moptimizer.step()[27m
+
+[7mruns = root / "runs"[27m
+[7mruns.mkdir(exist_ok=True)[27m
+[7mout = Path(tempfile.mkdtemp(prefix="smoke_", dir=runs))[27m
+[7mmodel.save_pretrained(str(out), safe_serialization=False)[27m
+[7mtok.save(str(out / "tokenizer.json"))[27m
+[7mdel model, optimizer, loss, logits[27m
+[7mgc.collect()[27m
+[7mtorch.cuda.empty_cache()[27m
+
+[7m# 저장본을 CPU에서 다시 읽어 가중치 누락 여부까지 점검[27m
+[7mloaded, info = ProGenForCausalLM.from_pretrained([27m
+[7m    str(out), local_files_only=True, output_loading_info=True[27m
+[7m)[27m
+[7mfor key in ("missing_keys", "unexpected_keys", "mismatched_keys", "error_msgs"):[27m
+[7m    if info.get(key):[27m
+[7m        raise RuntimeError(f"체크포인트 재로딩 오류 {key}: {info[key]}")[27m
+
+[7mstamp = datetime.now().astimezone().isoformat(timespec="seconds")[27m
+[7msummary = (f"[{stamp}] GPU 1-step 점검 성공 | loss={loss_value:.4f} | "[27m
+[7m           f"입력={len(ids)}토큰 | 행={row['id']} | 분할={train_csv.parent.name} | "[27m
+[7m           f"체크포인트={out}")[27m
+[7m(root / "logs").mkdir(exist_ok=True)[27m[7mwith (root / "logs/worklog.md").open("a", encoding="utf-8") as f:[27m[7m    f.write(f"\n- {summary}\n")[27m[7mprint(summary)[27m[7mPY[27m[7m)[27m[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[Apython - <<'PY'
+import csv
+import gc
+import math
+import tempfile
+from datetime import datetime
+from pathlib import Path
+
+import torch
+from tokenizers import Tokenizer
+from models.progen.modeling_progen import ProGenForCausalLM
+
+root = Path.cwd()
+splits = sorted((root / "data").glob("split_seed42_*/train.csv"),
+                key=lambda p: p.stat().st_mtime, reverse=True)
+configs = list((root / "models/progen2-base").rglob("config.json"))
+if not splits or len(configs) != 1:
+    raise SystemExit("train.csv 또는 ProGen2-base config.json 경로를 확인하세요.")
+if not torch.cuda.is_available() or not torch.cuda.is_bf16_supported():
+    raise SystemExit("선택한 GPU의 CUDA/BF16 지원을 확인하세요.")
+
+train_csv = splits[0]
+base = configs[0].parent
+tok_path = (Path.home() / "genAI/PDL1_Antibodygenerator_project"
+            / "항체실험/외부코드/progen2/tokenizer.json")
+tok = Tokenizer.from_file(str(tok_path))
+tok.no_truncation()
+tok.no_padding()
+tok.add_special_tokens(["[LC]", "[SEP]"])
+
+with train_csv.open(encoding="utf-8-sig", newline="") as f:
+    row = next(csv.DictReader(f))
+ag, vh, vl = (row[k].strip() for k in ("antigen_seq", "VH_AA", "VL_AA"))
+ids = tok.encode(f"{ag}[SEP]{vh}[LC]{vl}").ids
+sep = ids.index(tok.token_to_id("[SEP]"))
+lc = ids.index(tok.token_to_id("[LC]"))
+assert 0 < sep < lc < len(ids) - 1 and len(ids) <= 1024
+
+torch.manual_seed(42)
+model = ProGenForCausalLM.from_pretrained(str(base), local_files_only=True).cuda()
+assert max(ids) < model.get_input_embeddings().weight.shape[0], "토큰 ID가 모델 어휘 범위를 벗어났어요."
+
+x = torch.tensor([ids], device="cuda")
+labels = x.clone()
+labels[:, :sep + 1] = -100
+optimizer = torch.optim.AdamW(model.parameters(), lr=1e-5, foreach=False)
+
+print("학습 파일:", train_csv, flush=True)
+print("GPU:", torch.cuda.get_device_name(0), "| 입력 토큰:", len(ids), flush=True)
+model.train()
+with torch.autocast("cuda", dtype=torch.bfloat16):
+    logits = model(input_ids=x, use_cache=False).logits
+    loss = torch.nn.functional.cross_entropy(
+        logits[:, :-1].float().reshape(-1, logits.size(-1)),
+        labels[:, 1:].reshape(-1), ignore_index=-100,
+    )
+loss_value = loss.item()
+if not math.isfinite(loss_value):
+    raise RuntimeError(f"loss가 유한하지 않습니다: {loss_value}")
+loss.backward()
+torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
+optimizer.step()
+
+runs = root / "runs"
+runs.mkdir(exist_ok=True)
+out = Path(tempfile.mkdtemp(prefix="smoke_", dir=runs))
+model.save_pretrained(str(out), safe_serialization=False)
+tok.save(str(out / "tokenizer.json"))
+del model, optimizer, loss, logits
+gc.collect()
+torch.cuda.empty_cache()
+
+# 저장본을 CPU에서 다시 읽어 가중치 누락 여부까지 점검
+loaded, info = ProGenForCausalLM.from_pretrained(
+    str(out), local_files_only=True, output_loading_info=True
+)
+for key in ("missing_keys", "unexpected_keys", "mismatched_keys", "error_msgs"):
+    if info.get(key):
+        raise RuntimeError(f"체크포인트 재로딩 오류 {key}: {info[key]}")
+
+stamp = datetime.now().astimezone().isoformat(timespec="seconds")
+summary = (f"[{stamp}] GPU 1-step 점검 성공 | loss={loss_value:.4f} | "
+           f"입력={len(ids)}토큰 | 행={row['id']} | 분할={train_csv.parent.name} | "
+           f"체크포인트={out}")
+(root / "logs").mkdir(exist_ok=True)with (root / "logs/worklog.md").open("a", encoding="utf-8") as f:    f.write(f"\n- {summary}\n")print(summary)PY)
+[?2004lTraceback (most recent call last):
+  File "<stdin>", line 10, in <module>
+ModuleNotFoundError: No module named 'models.progen'
+[?2004h]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ (
+set -e
+cd ~/genAI/MAGE_human_targets
+export CUDA_DEVICE_ORDER=PCI_BUS_ID
+export CUDA_VISIBLE_DEVICES=0
+export PYTHONPATH="$HOME/genAI/PDL1_Antibodygenerator_project/항체실험/외부코드/progen2${PYTHONPATH:+:$PYTHONPATH}"
+
+[7mpython - <<'PY'[27m
+[7mimport csv[27m
+[7mimport gc[27m
+[7mimport math[27m
+[7mimport tempfile[27m
+[7mfrom datetime import datetime[27m
+[7mfrom pathlib import Path[27m
+
+[7mimport torch[27m
+[7mfrom tokenizers import Tokenizer[27m
+[7mfrom models.progen.modeling_progen import ProGenForCausalLM[27m
+
+[7mroot = Path.cwd()[27m
+[7msplits = sorted((root / "data").glob("split_seed42_*/train.csv"),[27m
+[7m                key=lambda p: p.stat().st_mtime, reverse=True)[27m
+[7mconfigs = list((root / "models/progen2-base").rglob("config.json"))[27m
+[7mif not splits or len(configs) != 1:[27m
+[7m    raise SystemExit("train.csv 또는 ProGen2-base config.json 경로를 확인하세요.")[27m
+[7mif not torch.cuda.is_available() or not torch.cuda.is_bf16_supported():[27m
+[7m    raise SystemExit("선택한 GPU의 CUDA/BF16 지원을 확인하세요.")[27m
+
+[7mtrain_csv = splits[0][27m
+[7mbase = configs[0].parent[27m
+[7mtok_path = (Path.home() / "genAI/PDL1_Antibodygenerator_project"[27m
+[7m            / "항체실험/외부코드/progen2/tokenizer.json")[27m
+[7mtok = Tokenizer.from_file(str(tok_path))[27m
+[7mtok.no_truncation()[27m
+[7mtok.no_padding()[27m
+[7mtok.add_special_tokens(["[LC]", "[SEP]"])[27m
+
+[7mwith train_csv.open(encoding="utf-8-sig", newline="") as f:[27m
+[7m    row = next(csv.DictReader(f))[27m
+[7mag, vh, vl = (row[k].strip() for k in ("antigen_seq", "VH_AA", "VL_AA"))[27m
+[7mids = tok.encode(f"{ag}[SEP]{vh}[LC]{vl}").ids[27m
+[7msep = ids.index(tok.token_to_id("[SEP]"))[27m
+[7mlc = ids.index(tok.token_to_id("[LC]"))[27m
+[7massert 0 < sep < lc < len(ids) - 1 and len(ids) <= 1024[27m
+
+[7mtorch.manual_seed(42)[27m
+[7mmodel = ProGenForCausalLM.from_pretrained(str(base), local_files_only=True).cuda()[27m
+[7massert max(ids) < model.get_input_embeddings().weight.shape[0], "토큰 ID가 모델 어휘 범위를 벗어났어요."[27m
+
+[7mx = torch.tensor([ids], device="cuda")[27m
+[7mlabels = x.clone()[27m
+[7mlabels[:, :sep + 1] = -100[27m
+[7moptimizer = torch.optim.AdamW(model.parameters(), lr=1e-5, foreach=False)[27m
+
+[7mprint("학습 파일:", train_csv, flush=True)[27m
+[7mprint("GPU:", torch.cuda.get_device_name(0), "| 입력 토큰:", len(ids), flush=True)[27m
+[7mmodel.train()[27m
+[7mwith torch.autocast("cuda", dtype=torch.bfloat16):[27m
+[7m    logits = model(input_ids=x, use_cache=False).logits[27m
+[7m    loss = torch.nn.functional.cross_entropy([27m
+[7m        logits[:, :-1].float().reshape(-1, logits.size(-1)),[27m
+[7m        labels[:, 1:].reshape(-1), ignore_index=-100,[27m
+[7m    )[27m
+[7mloss_value = loss.item()[27m
+[7mif not math.isfinite(loss_value):[27m
+[7m    raise RuntimeError(f"loss가 유한하지 않습니다: {loss_value}")[27m
+[7mloss.backward()[27m
+[7mtorch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)[27m
+[7moptimizer.step()[27m
+
+[7mruns = root / "runs"[27m
+[7mruns.mkdir(exist_ok=True)[27m
+[7mout = Path(tempfile.mkdtemp(prefix="smoke_", dir=runs))[27m
+[7mmodel.save_pretrained(str(out), safe_serialization=False)[27m
+[7mtok.save(str(out / "tokenizer.json"))[27m
+[7mdel model, optimizer, loss, logits[27m
+[7mgc.collect()[27m
+[7mtorch.cuda.empty_cache()[27m
+
+[7m# 저장본을 CPU에서 다시 읽어 가중치 누락 여부까지 점검[27m
+[7mloaded, info = ProGenForCausalLM.from_pretrained([27m
+[7m    str(out), local_files_only=True, output_loading_info=True[27m
+[7m)[27m
+[7mfor key in ("missing_keys", "unexpected_keys", "mismatched_keys", "error_msgs"):[27m
+[7m    if info.get(key):[27m
+[7m        raise RuntimeError(f"체크포인트 재로딩 오류 {key}: {info[key]}")[27m
+
+[7mstamp = datetime.now().astimezone().isoformat(timespec="seconds")[27m
+[7msummary = (f"[{stamp}] GPU 1-step 점검 성공 | loss={loss_value:.4f} | "[27m
+[7m           f"입력={len(ids)}토큰 | 행={row['id']} | 분할={train_csv.parent.name} | "[27m
+[7m           f"체크포인트={out}")[27m
+[7m(root / "logs").mkdir(exist_ok=True)[27m[7mwith (root / "logs/worklog.md").open("a", encoding="utf-8") as f:[27m[7m    f.write(f"\n- {summary}\n")[27m[7mprint(summary)[27m[7mPY[27m[7m)[27m[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[Apython - <<'PY'
+import csv
+import gc
+import math
+import tempfile
+from datetime import datetime
+from pathlib import Path
+
+import torch
+from tokenizers import Tokenizer
+from models.progen.modeling_progen import ProGenForCausalLM
+
+root = Path.cwd()
+splits = sorted((root / "data").glob("split_seed42_*/train.csv"),
+                key=lambda p: p.stat().st_mtime, reverse=True)
+configs = list((root / "models/progen2-base").rglob("config.json"))
+if not splits or len(configs) != 1:
+    raise SystemExit("train.csv 또는 ProGen2-base config.json 경로를 확인하세요.")
+if not torch.cuda.is_available() or not torch.cuda.is_bf16_supported():
+    raise SystemExit("선택한 GPU의 CUDA/BF16 지원을 확인하세요.")
+
+train_csv = splits[0]
+base = configs[0].parent
+tok_path = (Path.home() / "genAI/PDL1_Antibodygenerator_project"
+            / "항체실험/외부코드/progen2/tokenizer.json")
+tok = Tokenizer.from_file(str(tok_path))
+tok.no_truncation()
+tok.no_padding()
+tok.add_special_tokens(["[LC]", "[SEP]"])
+
+with train_csv.open(encoding="utf-8-sig", newline="") as f:
+    row = next(csv.DictReader(f))
+ag, vh, vl = (row[k].strip() for k in ("antigen_seq", "VH_AA", "VL_AA"))
+ids = tok.encode(f"{ag}[SEP]{vh}[LC]{vl}").ids
+sep = ids.index(tok.token_to_id("[SEP]"))
+lc = ids.index(tok.token_to_id("[LC]"))
+assert 0 < sep < lc < len(ids) - 1 and len(ids) <= 1024
+
+torch.manual_seed(42)
+model = ProGenForCausalLM.from_pretrained(str(base), local_files_only=True).cuda()
+assert max(ids) < model.get_input_embeddings().weight.shape[0], "토큰 ID가 모델 어휘 범위를 벗어났어요."
+
+x = torch.tensor([ids], device="cuda")
+labels = x.clone()
+labels[:, :sep + 1] = -100
+optimizer = torch.optim.AdamW(model.parameters(), lr=1e-5, foreach=False)
+
+print("학습 파일:", train_csv, flush=True)
+print("GPU:", torch.cuda.get_device_name(0), "| 입력 토큰:", len(ids), flush=True)
+model.train()
+with torch.autocast("cuda", dtype=torch.bfloat16):
+    logits = model(input_ids=x, use_cache=False).logits
+    loss = torch.nn.functional.cross_entropy(
+        logits[:, :-1].float().reshape(-1, logits.size(-1)),
+        labels[:, 1:].reshape(-1), ignore_index=-100,
+    )
+loss_value = loss.item()
+if not math.isfinite(loss_value):
+    raise RuntimeError(f"loss가 유한하지 않습니다: {loss_value}")
+loss.backward()
+torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
+optimizer.step()
+
+runs = root / "runs"
+runs.mkdir(exist_ok=True)
+out = Path(tempfile.mkdtemp(prefix="smoke_", dir=runs))
+model.save_pretrained(str(out), safe_serialization=False)
+tok.save(str(out / "tokenizer.json"))
+del model, optimizer, loss, logits
+gc.collect()
+torch.cuda.empty_cache()
+
+# 저장본을 CPU에서 다시 읽어 가중치 누락 여부까지 점검
+loaded, info = ProGenForCausalLM.from_pretrained(
+    str(out), local_files_only=True, output_loading_info=True
+)
+for key in ("missing_keys", "unexpected_keys", "mismatched_keys", "error_msgs"):
+    if info.get(key):
+        raise RuntimeError(f"체크포인트 재로딩 오류 {key}: {info[key]}")
+
+stamp = datetime.now().astimezone().isoformat(timespec="seconds")
+summary = (f"[{stamp}] GPU 1-step 점검 성공 | loss={loss_value:.4f} | "
+           f"입력={len(ids)}토큰 | 행={row['id']} | 분할={train_csv.parent.name} | "
+           f"체크포인트={out}")
+(root / "logs").mkdir(exist_ok=True)with (root / "logs/worklog.md").open("a", encoding="utf-8") as f:    f.write(f"\n- {summary}\n")print(summary)PY)[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C
+[?2004lTraceback (most recent call last):
+  File "<stdin>", line 10, in <module>
+ModuleNotFoundError: No module named 'models.progen'
+[?2004h]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [K]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [K]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [K]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [K]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [K]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [K]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [K]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [K]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [K]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [7mexport PYTHONPATH="$HOME/genAI/PDL1_Antibodygenerator_project/항체실험[27m[7m/[27m[7m외부코드/progen2${PYTHONPATH:+:$PYTHONPATH}" [27m
+[A[A[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Cexport PYTHONPATH="$HOME/genAI/PDL1_Antibodygenerator_project/항체실험/외부코드/progen2${PYTHONPATH:+:$PYTHONPATH}"
+[A
+[?2004l[?2004h]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [7mpython -c 'import sys, inspect; from progen.modeling_progen import Pro[27m[7mG[27m[7menForCausalLM; print(sys.executable); print(inspect.getfile(ProGenForCausalLM))' && [27m
+[A[A[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Cpython -c 'import sys, inspect; from progen.modeling_progen import ProGenForCausalLM; print(sys.executable); print(inspect.getfile(ProGenForCausalLM))' &&
+[A
+[?2004l[?2004h> [7mprintf '\n- [%s] pdl1-mage에서 ProGen2 import 경로 수정 및 확인 완료\n' "$(date -Is)" >> logs/worklog.md[27m[C[Cprintf '\n- [%s] pdl1-mage에서 ProGen2 import 경로 수정 및 확인 완료\n' "$(date -Is)" >> logs/worklog.md
+[?2004l/home/yuntae/.conda/envs/pdl1-mage/lib/python3.11/site-packages/transformers/utils/generic.py:260: FutureWarning: `torch.utils._pytree._register_pytree_node` is deprecated. Please use `torch.utils._pytree.register_pytree_node` instead.
+  torch.utils._pytree._register_pytree_node(
+/home/yuntae/.conda/envs/pdl1-mage/lib/python3.11/site-packages/transformers/utils/generic.py:260: FutureWarning: `torch.utils._pytree._register_pytree_node` is deprecated. Please use `torch.utils._pytree.register_pytree_node` instead.
+  torch.utils._pytree._register_pytree_node(
+/home/yuntae/.conda/envs/pdl1-mage/bin/python
+/home/yuntae/genAI/PDL1_Antibodygenerator_project/항체실험/외부코드/progen2/progen/modeling_progen.py
+[?2004h]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [7mfrom progen.modeling_progen import ProGenForCausalLM[27mfrom progen.modeling_progen import ProGenForCausalLM
+[?2004lCommand 'from' not found, but can be installed with:
+sudo apt install mailutils
+[?2004h]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [7mexport PYTHONPATH="$HOME/genAI/PDL1_Antibodygenerator_project/항체실험[27m[7m/[27m[7m외부코드/progen2${PYTHONPATH:+:$PYTHONPATH}" [27m
+[A[A[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Cexport PYTHONPATH="$HOME/genAI/PDL1_Antibodygenerator_project/항체실험/외부코드/progen2${PYTHONPATH:+:$PYTHONPATH}"
+[A
+[?2004l[?2004h]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [7mpython -c 'from progen.modeling_progen import ProGenForCausalLM; print[27m[7m([27m[7m"ProGen2 import 성공")' && [27m
+[A[A[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Cpython -c 'from progen.modeling_progen import ProGenForCausalLM; print("ProGen2 import 성공")' &&
+[A
+[?2004l[?2004h> [7mprintf '\n- [%s] ProGen2 import 성공\n' "$(date -Is)" >> logs/worklog.md[27m[C[Cprintf '\n- [%s] ProGen2 import 성공\n' "$(date -Is)" >> logs/worklog.md
+[?2004l/home/yuntae/.conda/envs/pdl1-mage/lib/python3.11/site-packages/transformers/utils/generic.py:260: FutureWarning: `torch.utils._pytree._register_pytree_node` is deprecated. Please use `torch.utils._pytree.register_pytree_node` instead.
+  torch.utils._pytree._register_pytree_node(
+/home/yuntae/.conda/envs/pdl1-mage/lib/python3.11/site-packages/transformers/utils/generic.py:260: FutureWarning: `torch.utils._pytree._register_pytree_node` is deprecated. Please use `torch.utils._pytree.register_pytree_node` instead.
+  torch.utils._pytree._register_pytree_node(
+ProGen2 import 성공
+[?2004h]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ (
+set -e
+cd ~/genAI/MAGE_human_targets
+conda activate pdl1-mage
+export CUDA_DEVICE_ORDER=PCI_BUS_ID
+export CUDA_VISIBLE_DEVICES=0
+export PYTHONPATH="$HOME/genAI/PDL1_Antibodygenerator_project/항체실험/외부코드/progen2${PYTHONPATH:+:$PYTHONPATH}"
+
+python - <<'PY'
+[7mimport csv[27m
+[7mimport gc[27m
+[7mimport tempfile[27m
+[7mfrom datetime import datetime[27m
+[7mfrom pathlib import Path[27m
+
+[7mimport torch[27m
+[7mfrom tokenizers import Tokenizer[27m
+[7mfrom progen.modeling_progen import ProGenForCausalLM[27m
+
+[7mconfigs = list(Path("models/progen2-base").rglob("config.json"))[27m
+[7msplits = list(Path("data").glob("split_seed42_*/train.csv"))[27m
+[7mif len(configs) != 1 or not splits:[27m
+[7m    raise SystemExit(f"입력 확인 필요: 모델 설정 {len(configs)}개, 학습 분할 {len(splits)}개")[27m
+[7mif not torch.cuda.is_available() or not torch.cuda.is_bf16_supported():[27m
+[7m    raise SystemExit("GPU 0에서 CUDA와 BF16을 사용할 수 있는지 확인하세요.")[27m
+
+[7mbase = configs[0].parent[27m
+[7mtrain_csv = max(splits, key=lambda p: p.stat().st_mtime)[27m
+[7mprint("사용할 모델:", base, "| 학습 파일:", train_csv, flush=True)[27m
+
+[7msource = Path.home() / "genAI/PDL1_Antibodygenerator_project/항체실험/외부코드/progen2"[27m
+[7mtok = Tokenizer.from_file(str(source / "tokenizer.json"))[27m
+[7mtok.no_truncation()[27m
+[7mtok.no_padding()[27m
+[7mtok.add_special_tokens(["[LC]", "[SEP]"])[27m
+
+[7mwith train_csv.open(encoding="utf-8-sig", newline="") as f:[27m
+[7m    row = next(csv.DictReader(f))[27m
+[7mag, vh, vl = (row[k].strip() for k in ("antigen_seq", "VH_AA", "VL_AA"))[27m
+[7mids = tok.encode(f"{ag}[SEP]{vh}[LC]{vl}").ids[27m
+[7msep = ids.index(tok.token_to_id("[SEP]"))[27m
+[7mlc = ids.index(tok.token_to_id("[LC]"))[27m
+[7massert 0 < sep < lc < len(ids) - 1 and len(ids) <= 1024[27m
+
+[7mtorch.manual_seed(42)[27m
+[7mmodel = ProGenForCausalLM.from_pretrained(str(base), local_files_only=True).cuda()[27m
+[7mmodel.train()[27m
+[7mx = torch.tensor([ids], device="cuda")[27m
+[7mlabels = x.clone()[27m
+[7mlabels[:, :sep + 1] = -100[27m
+[7moptimizer = torch.optim.AdamW(model.parameters(), lr=1e-5, foreach=False)[27m
+
+[7mprint("GPU 학습 시작:", torch.cuda.get_device_name(0), flush=True)[27m
+[7mwith torch.autocast("cuda", dtype=torch.bfloat16):[27m
+[7m    logits = model(input_ids=x, use_cache=False).logits[27m
+[7m    loss = torch.nn.functional.cross_entropy([27m
+[7m        logits[:, :-1].float().reshape(-1, logits.size(-1)),[27m
+[7m        labels[:, 1:].reshape(-1),[27m
+[7m    )[27m
+[7mif not torch.isfinite(loss).item():[27m
+[7m    raise RuntimeError("loss가 유한하지 않습니다.")[27m
+[7mloss.backward()[27m
+[7mtorch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)[27m
+[7moptimizer.step()[27m
+[7mvalue = loss.item()[27m
+
+[7mPath("runs").mkdir(exist_ok=True)[27m
+[7mout = Path(tempfile.mkdtemp(prefix="smoke_", dir="runs"))[27m
+[7mmodel.save_pretrained(str(out), safe_serialization=False)[27m
+[7mtok.save(str(out / "tokenizer.json"))[27m
+[7mdel optimizer, model, logits, loss[27m
+[7mgc.collect()[27m
+[7mtorch.cuda.empty_cache()[27m
+
+[7mloaded, info = ProGenForCausalLM.from_pretrained([27m
+[7m    str(out), local_files_only=True, output_loading_info=True[27m
+[7m)[27m
+[7mfor key in ("missing_keys", "unexpected_keys", "mismatched_keys", "error_msgs"):[27m
+[7m    if info.get(key):[27m
+[7m        raise RuntimeError(f"재로딩 확인 필요: {key}={info[key]}")[27m
+
+[7mstamp = datetime.now().astimezone().isoformat(timespec="seconds")[27m[7mmsg = (f"[{stamp}] GPU 1-step 점검 성공 | loss={value:.4f} | "[27m[7m       f"행={row['id']} | 토큰={len(ids)} | 분할={train_csv} | 저장={out}")[27m[7mPath("logs").mkdir(exist_ok=True)[27m[7mwith Path("logs/worklog.md").open("a", encoding="utf-8") as f:[27m[7m    f.write(f"\n- {msg}\n")[27m[7mprint(msg)[27m[7mPY[27m[7m)[27m[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[Aimport csv
+import gc
+import tempfile
+from datetime import datetime
+from pathlib import Path
+
+import torch
+from tokenizers import Tokenizer
+from progen.modeling_progen import ProGenForCausalLM
+
+configs = list(Path("models/progen2-base").rglob("config.json"))
+splits = list(Path("data").glob("split_seed42_*/train.csv"))
+if len(configs) != 1 or not splits:
+    raise SystemExit(f"입력 확인 필요: 모델 설정 {len(configs)}개, 학습 분할 {len(splits)}개")
+if not torch.cuda.is_available() or not torch.cuda.is_bf16_supported():
+    raise SystemExit("GPU 0에서 CUDA와 BF16을 사용할 수 있는지 확인하세요.")
+
+base = configs[0].parent
+train_csv = max(splits, key=lambda p: p.stat().st_mtime)
+print("사용할 모델:", base, "| 학습 파일:", train_csv, flush=True)
+
+source = Path.home() / "genAI/PDL1_Antibodygenerator_project/항체실험/외부코드/progen2"
+tok = Tokenizer.from_file(str(source / "tokenizer.json"))
+tok.no_truncation()
+tok.no_padding()
+tok.add_special_tokens(["[LC]", "[SEP]"])
+
+with train_csv.open(encoding="utf-8-sig", newline="") as f:
+    row = next(csv.DictReader(f))
+ag, vh, vl = (row[k].strip() for k in ("antigen_seq", "VH_AA", "VL_AA"))
+ids = tok.encode(f"{ag}[SEP]{vh}[LC]{vl}").ids
+sep = ids.index(tok.token_to_id("[SEP]"))
+lc = ids.index(tok.token_to_id("[LC]"))
+assert 0 < sep < lc < len(ids) - 1 and len(ids) <= 1024
+
+torch.manual_seed(42)
+model = ProGenForCausalLM.from_pretrained(str(base), local_files_only=True).cuda()
+model.train()
+x = torch.tensor([ids], device="cuda")
+labels = x.clone()
+labels[:, :sep + 1] = -100
+optimizer = torch.optim.AdamW(model.parameters(), lr=1e-5, foreach=False)
+
+print("GPU 학습 시작:", torch.cuda.get_device_name(0), flush=True)
+with torch.autocast("cuda", dtype=torch.bfloat16):
+    logits = model(input_ids=x, use_cache=False).logits
+    loss = torch.nn.functional.cross_entropy(
+        logits[:, :-1].float().reshape(-1, logits.size(-1)),
+        labels[:, 1:].reshape(-1),
+    )
+if not torch.isfinite(loss).item():
+    raise RuntimeError("loss가 유한하지 않습니다.")
+loss.backward()
+torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
+optimizer.step()
+value = loss.item()
+
+Path("runs").mkdir(exist_ok=True)
+out = Path(tempfile.mkdtemp(prefix="smoke_", dir="runs"))
+model.save_pretrained(str(out), safe_serialization=False)
+tok.save(str(out / "tokenizer.json"))
+del optimizer, model, logits, loss
+gc.collect()
+torch.cuda.empty_cache()
+
+loaded, info = ProGenForCausalLM.from_pretrained(
+    str(out), local_files_only=True, output_loading_info=True
+)
+for key in ("missing_keys", "unexpected_keys", "mismatched_keys", "error_msgs"):
+    if info.get(key):
+        raise RuntimeError(f"재로딩 확인 필요: {key}={info[key]}")
+
+stamp = datetime.now().astimezone().isoformat(timespec="seconds")msg = (f"[{stamp}] GPU 1-step 점검 성공 | loss={value:.4f} | "       f"행={row['id']} | 토큰={len(ids)} | 분할={train_csv} | 저장={out}")Path("logs").mkdir(exist_ok=True)with Path("logs/worklog.md").open("a", encoding="utf-8") as f:    f.write(f"\n- {msg}\n")print(msg)PY)
+[?2004l
+CondaError: Run 'conda init' before 'conda activate'
+
+[?2004h]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [7msource /opt/miniconda3/etc/profile.d/conda.sh &&[27m
+[A[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Csource /opt/miniconda3/etc/profile.d/conda.sh &&
+[A
+[?2004l[?2004h> [7mconda activate pdl1-mage &&[27m
+[A[C[Cconda activate pdl1-mage &&
+[A
+[?2004l[?2004h> [7mpython -c 'import sys; print("사용 중인 Python:", sys.executable)'[27m[C[Cpython -c 'import sys; print("사용 중인 Python:", sys.executable)'
+[?2004l사용 중인 Python: /home/yuntae/.conda/envs/pdl1-mage/bin/python
+[?2004h(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [7mexport CUDA_DEVICE_ORDER=PCI_BUS_ID[27m
+[A[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Cexport CUDA_DEVICE_ORDER=PCI_BUS_ID
+[A
+[?2004l[?2004h(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [7mexport CUDA_VISIBLE_DEVICES=0[27m
+[A[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Cexport CUDA_VISIBLE_DEVICES=0
+[A
+[?2004l[?2004h(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [7mexport PYTHONPATH="$HOME/genAI/PDL1_Antibodygenerator_proj[27m[7me[27m[7mct/항체실험/외부코드/progen2${PYTHONPATH:+:$PYTHONPATH}" [27m
+[A[A[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Cexport PYTHONPATH="$HOME/genAI/PDL1_Antibodygenerator_project/항체실험/외부코드/progen2${PYTHONPATH:+:$PYTHONPATH}"
+[A
+[?2004l[?2004h(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [7mpython - <<'PY'[27m
+[7mimport csv[27m
+[7mimport gc[27m
+[7mimport tempfile[27m
+[7mfrom datetime import datetime[27m
+[7mfrom pathlib import Path[27m
+
+[7mimport torch[27m
+[7mfrom tokenizers import Tokenizer[27m
+[7mfrom progen.modeling_progen import ProGenForCausalLM[27m
+
+[7mconfigs = list(Path("models/progen2-base").rglob("config.json"))[27m
+[7msplits = list(Path("data").glob("split_seed42_*/train.csv"))[27m
+[7mif len(configs) != 1 or not splits:[27m
+[7m    raise SystemExit(f"입력 확인 필요: 모델 설정 {len(configs)}개, 학습 분할 {len(splits)}개")[27m
+[7mif not torch.cuda.is_available() or not torch.cuda.is_bf16_supported():[27m
+[7m    raise SystemExit("GPU 0에서 CUDA와 BF16을 사용할 수 있는지 확인하세요.")[27m
+
+[7mbase = configs[0].parent[27m
+[7mtrain_csv = max(splits, key=lambda p: p.stat().st_mtime)[27m
+[7mprint("사용할 모델:", base, "| 학습 파일:", train_csv, flush=True)[27m
+
+[7msource = Path.home() / "genAI/PDL1_Antibodygenerator_project/항체실험/외부코드/progen2"[27m
+[7mtok = Tokenizer.from_file(str(source / "tokenizer.json"))[27m
+[7mtok.no_truncation()[27m
+[7mtok.no_padding()[27m
+[7mtok.add_special_tokens(["[LC]", "[SEP]"])[27m
+
+[7mwith train_csv.open(encoding="utf-8-sig", newline="") as f:[27m
+[7m    row = next(csv.DictReader(f))[27m
+[7mag, vh, vl = (row[k].strip() for k in ("antigen_seq", "VH_AA", "VL_AA"))[27m
+[7mids = tok.encode(f"{ag}[SEP]{vh}[LC]{vl}").ids[27m
+[7msep = ids.index(tok.token_to_id("[SEP]"))[27m
+[7mlc = ids.index(tok.token_to_id("[LC]"))[27m
+[7massert 0 < sep < lc < len(ids) - 1 and len(ids) <= 1024[27m
+
+[7mtorch.manual_seed(42)[27m
+[7mmodel = ProGenForCausalLM.from_pretrained(str(base), local_files_only=True).cuda()[27m
+[7mmodel.train()[27m
+[7mx = torch.tensor([ids], device="cuda")[27m
+[7mlabels = x.clone()[27m
+[7mlabels[:, :sep + 1] = -100[27m
+[7moptimizer = torch.optim.AdamW(model.parameters(), lr=1e-5, foreach=False)[27m
+
+[7mprint("GPU 학습 시작:", torch.cuda.get_device_name(0), flush=True)[27m
+[7mwith torch.autocast("cuda", dtype=torch.bfloat16):[27m
+[7m    logits = model(input_ids=x, use_cache=False).logits[27m
+[7m    loss = torch.nn.functional.cross_entropy([27m
+[7m        logits[:, :-1].float().reshape(-1, logits.size(-1)),[27m
+[7m        labels[:, 1:].reshape(-1),[27m
+[7m    )[27m
+[7mif not torch.isfinite(loss).item():[27m
+[7m    raise RuntimeError("loss가 유한하지 않습니다.")[27m
+[7mloss.backward()[27m
+[7mtorch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)[27m
+[7moptimizer.step()[27m
+[7mvalue = loss.item()[27m
+
+[7mPath("runs").mkdir(exist_ok=True)[27m
+[7mout = Path(tempfile.mkdtemp(prefix="smoke_", dir="runs"))[27m
+[7mmodel.save_pretrained(str(out), safe_serialization=False)[27m
+[7mtok.save(str(out / "tokenizer.json"))[27m
+[7mdel optimizer, model, logits, loss[27m
+[7mgc.collect()[27m
+[7mtorch.cuda.empty_cache()[27m
+
+[7mloaded, info = ProGenForCausalLM.from_pretrained([27m
+[7m    str(out), local_files_only=True, output_loading_info=True[27m
+[7m)[27m
+[7mfor key in ("missing_keys", "unexpected_keys", "mismatched_keys", "error_msgs"):[27m
+[7m    if info.get(key):[27m
+[7m        raise RuntimeError(f"재로딩 확인 필요: {key}={info[key]}")[27m
+
+[7mstamp = datetime.now().astimezone().isoformat(timespec="seconds")[27m
+[7mmsg = (f"[{stamp}] GPU 1-step 점검 성공 | loss={value:.4f} | "[27m
+[7m       f"행={row['id']} | 토큰={len(ids)} | 분할={train_csv} | 저장={out}")[27m
+[7mPath("logs").mkdir(exist_ok=True)[27m
+[7mwith Path("logs/worklog.md").open("a", encoding="utf-8") as f:[27m
+[7m    f.write(f"\n- {msg}\n")[27m
+[7mprint(msg)[27m
+[7mPY[27m[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ python - <<'PY'
+import csv
+import gc
+import tempfile
+from datetime import datetime
+from pathlib import Path
+
+import torch
+from tokenizers import Tokenizer
+from progen.modeling_progen import ProGenForCausalLM
+
+configs = list(Path("models/progen2-base").rglob("config.json"))
+splits = list(Path("data").glob("split_seed42_*/train.csv"))
+if len(configs) != 1 or not splits:
+    raise SystemExit(f"입력 확인 필요: 모델 설정 {len(configs)}개, 학습 분할 {len(splits)}개")
+if not torch.cuda.is_available() or not torch.cuda.is_bf16_supported():
+    raise SystemExit("GPU 0에서 CUDA와 BF16을 사용할 수 있는지 확인하세요.")
+
+base = configs[0].parent
+train_csv = max(splits, key=lambda p: p.stat().st_mtime)
+print("사용할 모델:", base, "| 학습 파일:", train_csv, flush=True)
+
+source = Path.home() / "genAI/PDL1_Antibodygenerator_project/항체실험/외부코드/progen2"
+tok = Tokenizer.from_file(str(source / "tokenizer.json"))
+tok.no_truncation()
+tok.no_padding()
+tok.add_special_tokens(["[LC]", "[SEP]"])
+
+with train_csv.open(encoding="utf-8-sig", newline="") as f:
+    row = next(csv.DictReader(f))
+ag, vh, vl = (row[k].strip() for k in ("antigen_seq", "VH_AA", "VL_AA"))
+ids = tok.encode(f"{ag}[SEP]{vh}[LC]{vl}").ids
+sep = ids.index(tok.token_to_id("[SEP]"))
+lc = ids.index(tok.token_to_id("[LC]"))
+assert 0 < sep < lc < len(ids) - 1 and len(ids) <= 1024
+
+torch.manual_seed(42)
+model = ProGenForCausalLM.from_pretrained(str(base), local_files_only=True).cuda()
+model.train()
+x = torch.tensor([ids], device="cuda")
+labels = x.clone()
+labels[:, :sep + 1] = -100
+optimizer = torch.optim.AdamW(model.parameters(), lr=1e-5, foreach=False)
+
+print("GPU 학습 시작:", torch.cuda.get_device_name(0), flush=True)
+with torch.autocast("cuda", dtype=torch.bfloat16):
+    logits = model(input_ids=x, use_cache=False).logits
+    loss = torch.nn.functional.cross_entropy(
+        logits[:, :-1].float().reshape(-1, logits.size(-1)),
+        labels[:, 1:].reshape(-1),
+    )
+if not torch.isfinite(loss).item():
+    raise RuntimeError("loss가 유한하지 않습니다.")
+loss.backward()
+torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
+optimizer.step()
+value = loss.item()
+
+Path("runs").mkdir(exist_ok=True)
+out = Path(tempfile.mkdtemp(prefix="smoke_", dir="runs"))
+model.save_pretrained(str(out), safe_serialization=False)
+tok.save(str(out / "tokenizer.json"))
+del optimizer, model, logits, loss
+gc.collect()
+torch.cuda.empty_cache()
+
+loaded, info = ProGenForCausalLM.from_pretrained(
+    str(out), local_files_only=True, output_loading_info=True
+)
+for key in ("missing_keys", "unexpected_keys", "mismatched_keys", "error_msgs"):
+    if info.get(key):
+        raise RuntimeError(f"재로딩 확인 필요: {key}={info[key]}")
+
+stamp = datetime.now().astimezone().isoformat(timespec="seconds")
+msg = (f"[{stamp}] GPU 1-step 점검 성공 | loss={value:.4f} | "
+       f"행={row['id']} | 토큰={len(ids)} | 분할={train_csv} | 저장={out}")
+Path("logs").mkdir(exist_ok=True)
+with Path("logs/worklog.md").open("a", encoding="utf-8") as f:
+    f.write(f"\n- {msg}\n")
+print(msg)
+PY
+[?2004l/home/yuntae/.conda/envs/pdl1-mage/lib/python3.11/site-packages/transformers/utils/generic.py:260: FutureWarning: `torch.utils._pytree._register_pytree_node` is deprecated. Please use `torch.utils._pytree.register_pytree_node` instead.
+  torch.utils._pytree._register_pytree_node(
+/home/yuntae/.conda/envs/pdl1-mage/lib/python3.11/site-packages/transformers/utils/generic.py:260: FutureWarning: `torch.utils._pytree._register_pytree_node` is deprecated. Please use `torch.utils._pytree.register_pytree_node` instead.
+  torch.utils._pytree._register_pytree_node(
+사용할 모델: models/progen2-base | 학습 파일: data/split_seed42_z4y18d35/train.csv
+GPU 학습 시작: NVIDIA GeForce RTX 5090
+[2026-11-26T12:37:55+09:00] GPU 1-step 점검 성공 | loss=1.5712 | 행=train:4941 | 토큰=859 | 분할=data/split_seed42_z4y18d35/train.csv | 저장=runs/smoke_gkvrghfp
+[?2004h(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [7mcat > train_human_targets.py <<'PY'[27m
+[A[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ccat > train_human_targets.py <<'PY'
+[A
+[?2004l[?2004h> import csv
+import json
+import math
+import random
+from datetime import datetime
+from pathlib import Path
+
+import torch
+import torch.nn.functional as F
+from tokenizers import Tokenizer
+from progen.modeling_progen import ProGenForCausalLM
+
+SEED = 42
+EPOCHS = 5
+ACCUM = 8
+LR = 1e-5
+SPLIT = Path("data/split_seed42_z4y18d35")
+BASE = Path("models/progen2-base")
+SOURCE = Path.home() / "genAI/PDL1_Antibodygenerator_project/항체실험/외부코드/progen2"
+RUN = Path("runs") / datetime.now().strftime("human_targets_%Y%m%d_%H%M%S")
+RUN.mkdir(parents=True)
+Path("logs").mkdir(exist_ok=True)
+
+def log(message):
+    line = f"[{datetime.now().astimezone().isoformat(timespec='seconds')}] {message}"
+    print(line, flush=True)
+    with Path("logs/worklog.md").open("a", encoding="utf-8") as f:
+        f.write(f"\n- {line}\n")
+
+tok = Tokenizer.from_file(str(SOURCE / "tokenizer.json"))
+tok.no_truncation()
+tok.no_padding()
+tok.add_special_tokens(["[LC]", "[SEP]"])
+sep_id = tok.token_to_id("[SEP]")
+lc_id = tok.token_to_id("[LC]")
+
+def load_split(name):
+    records = []
+    with (SPLIT / f"{name}.csv").open(encoding="utf-8-sig", newline="") as f:
+        for row in csv.DictReader(f):
+            ag, vh, vl = (row[k].strip() for k in ("antigen_seq", "VH_AA", "VL_AA"))
+            ids = tok.encode(f"{ag}[SEP]{vh}[LC]{vl}").ids
+            sep = ids.index(sep_id)
+[7m            lc = ids.index(lc_id)[27m
+[7m            if not (0 < sep < lc < len(ids) - 1 and len(ids) <= 1024):[27m
+[7m                raise ValueError(f"입력 형식 또는 길이 오류: {row['id']}")[27m
+[7m            records.append((ids, sep))[27m
+[7m    if not records:[27m
+[7m        raise ValueError(f"빈 분할: {name}")[27m
+[7m    return records[27m
+
+[7mdef loss_sum(record):[27m
+[7m    ids, sep = record[27m
+[7m    x = torch.tensor([ids], device="cuda")[27m
+[7m    with torch.autocast("cuda", dtype=torch.bfloat16):[27m
+[7m        logits = model(input_ids=x, use_cache=False).logits[27m
+[7m        # [SEP] 위치의 출력부터 그다음 항체 토큰을 예측한다.[27m
+[7m        pred = logits[0, sep:-1].float()[27m
+[7m        target = x[0, sep + 1:][27m
+[7m        loss = F.cross_entropy(pred, target, reduction="sum")[27m
+[7m    return loss, target.numel()[27m
+
+[7m@torch.no_grad()[27m
+[7mdef validation_nll():[27m
+[7m    model.eval()[27m
+[7m    total_loss, tokens = 0.0, 0[27m
+[7m    for record in valid:[27m
+[7m        loss, n = loss_sum(record)[27m
+[7m        total_loss += loss.item()[27m
+[7m        tokens += n[27m
+[7m    return total_loss / tokens[27m
+
+[7mtorch.manual_seed(SEED)[27m
+[7mrng = random.Random(SEED)[27m
+[7mtrain = load_split("train")[27m
+[7mvalid = load_split("valid")[27m
+[7mmodel = ProGenForCausalLM.from_pretrained(str(BASE), local_files_only=True).cuda()[27m
+[7moptimizer = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=0.01, foreach=False)[27m
+[7mlog(f"본학습 시작 | run={RUN} | base={BASE} | split={SPLIT} | "[27m
+[7m    f"train={len(train)} valid={len(valid)} | seed={SEED} | "[27m
+[7m    f"epochs={EPOCHS} lr={LR} accumulation={ACCUM} | GPU={torch.cuda.get_device_name(0)}")[27m[7mbest = float("inf")[27m[7mfor epoch in range(1, EPOCHS + 1):[27m[7m    model.train()[27m[7m    order = list(range(len(train)))[27m[7m    rng.shuffle(order)[27m[7m    total_loss, total_tokens = 0.0, 0[27m[7m    for start in range(0, len(order), ACCUM):[27m[7m        group = order[start:start + ACCUM][27m[7m        group_tokens = sum(len(train[i][0]) - train[i][1] - 1 for i in group)[27m[7m        optimizer.zero_grad(set_to_none=True)[27m[7m        for i in group:[27m[7m            loss, n = loss_sum(train[i])[27m[7m            (loss / group_tokens).backward()[27m[7m            total_loss += loss.detach().item()[27m[7m            total_tokens += n[27m[7m        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)[27m[7m        optimizer.step()[27m[7m        if (start // ACCUM + 1) % 50 == 0:[27m[7m            print(f"epoch {epoch} | {start + len(group)}/{len(train)}행 | "[27m[7m                  f"train NLL {total_loss / total_tokens:.4f}", flush=True)[27m[7m    score = validation_nll()[27m[7m    if not math.isfinite(score):[27m[7m        raise RuntimeError(f"검증 NLL 오류: {score}")[27m[7m    metrics = {"epoch": epoch, "train_nll": total_loss / total_tokens, "valid_nll": score}[27m[7m    with (RUN / "metrics.jsonl").open("a", encoding="utf-8") as f:[27m[7m        f.write(json.dumps(metrics) + "\n")[27m[7m    log(f"epoch={epoch} | train NLL={metrics['train_nll']:.4f} | valid NLL={score:.4f}")[27m[7m    if score < best:[27m[7m        dest = RUN / f"best_epoch_{epoch}"[27m[7m        model.save_pretrained(str(dest), safe_serialization=False)[27m[7m        tok.save(str(dest / "tokenizer.json"))[27m[7m        (RUN / "best_checkpoint.txt").write_text(str(dest.resolve()) + "\n")[27m[7m        best = score[27m[7m        log(f"최적 모델 저장 | {dest} | valid NLL={best:.4f}")[27m[7mlog(f"본학습 완료 | run={RUN} | best valid NLL={best:.4f}")[27m[7mPY[27m[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A            lc = ids.index(lc_id)
+            if not (0 < sep < lc < len(ids) - 1 and len(ids) <= 1024):
+                raise ValueError(f"입력 형식 또는 길이 오류: {row['id']}")
+            records.append((ids, sep))
+    if not records:
+        raise ValueError(f"빈 분할: {name}")
+    return records
+
+def loss_sum(record):
+    ids, sep = record
+    x = torch.tensor([ids], device="cuda")
+    with torch.autocast("cuda", dtype=torch.bfloat16):
+        logits = model(input_ids=x, use_cache=False).logits
+        # [SEP] 위치의 출력부터 그다음 항체 토큰을 예측한다.
+        pred = logits[0, sep:-1].float()
+        target = x[0, sep + 1:]
+        loss = F.cross_entropy(pred, target, reduction="sum")
+    return loss, target.numel()
+
+@torch.no_grad()
+def validation_nll():
+    model.eval()
+    total_loss, tokens = 0.0, 0
+    for record in valid:
+        loss, n = loss_sum(record)
+        total_loss += loss.item()
+        tokens += n
+    return total_loss / tokens
+
+torch.manual_seed(SEED)
+rng = random.Random(SEED)
+train = load_split("train")
+valid = load_split("valid")
+model = ProGenForCausalLM.from_pretrained(str(BASE), local_files_only=True).cuda()
+optimizer = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=0.01, foreach=False)
+log(f"본학습 시작 | run={RUN} | base={BASE} | split={SPLIT} | "
+    f"train={len(train)} valid={len(valid)} | seed={SEED} | "
+    f"epochs={EPOCHS} lr={LR} accumulation={ACCUM} | GPU={torch.cuda.get_device_name(0)}")best = float("inf")for epoch in range(1, EPOCHS + 1):    model.train()    order = list(range(len(train)))    rng.shuffle(order)    total_loss, total_tokens = 0.0, 0    for start in range(0, len(order), ACCUM):        group = order[start:start + ACCUM]        group_tokens = sum(len(train[i][0]) - train[i][1] - 1 for i in group)        optimizer.zero_grad(set_to_none=True)        for i in group:            loss, n = loss_sum(train[i])            (loss / group_tokens).backward()            total_loss += loss.detach().item()            total_tokens += n        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)        optimizer.step()        if (start // ACCUM + 1) % 50 == 0:            print(f"epoch {epoch} | {start + len(group)}/{len(train)}행 | "                  f"train NLL {total_loss / total_tokens:.4f}", flush=True)    score = validation_nll()    if not math.isfinite(score):        raise RuntimeError(f"검증 NLL 오류: {score}")    metrics = {"epoch": epoch, "train_nll": total_loss / total_tokens, "valid_nll": score}    with (RUN / "metrics.jsonl").open("a", encoding="utf-8") as f:        f.write(json.dumps(metrics) + "\n")    log(f"epoch={epoch} | train NLL={metrics['train_nll']:.4f} | valid NLL={score:.4f}")    if score < best:        dest = RUN / f"best_epoch_{epoch}"        model.save_pretrained(str(dest), safe_serialization=False)        tok.save(str(dest / "tokenizer.json"))        (RUN / "best_checkpoint.txt").write_text(str(dest.resolve()) + "\n")        best = score        log(f"최적 모델 저장 | {dest} | valid NLL={best:.4f}")log(f"본학습 완료 | run={RUN} | best valid NLL={best:.4f}")PY
+[?2004l[?2004h(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [7mmkdir -p logs[27m
+[A[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Cmkdir -p logs
+[A
+[?2004l[?2004h(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [7mdf -h .[27m
+[A[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Cdf -h .
+[A
+[?2004lFilesystem      Size  Used Avail Use% Mounted on
+/dev/nvme0n1p1  915G  257G  613G  30% /
+[?2004h(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [7mexport CUDA_DEVICE_ORDER=PCI_BUS_ID[27m
+[A[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Cexport CUDA_DEVICE_ORDER=PCI_BUS_ID
+[A
+[?2004l[?2004h(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [7mexport CUDA_VISIBLE_DEVICES=0[27m
+[A[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Cexport CUDA_VISIBLE_DEVICES=0
+[A
+[?2004l[?2004h(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [7mexport PYTHONPATH="$HOME/genAI/PDL1_Antibodygenerator_proj[27m[7me[27m[7mct/항체실험/외부코드/progen2${PYTHONPATH:+:$PYTHONPATH}" [27m
+[A[A[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Cexport PYTHONPATH="$HOME/genAI/PDL1_Antibodygenerator_project/항체실험/외부코드/progen2${PYTHONPATH:+:$PYTHONPATH}"
+[A
+[?2004l[?2004h(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [7mTRAIN_LOG="logs/train_$(date +%Y%m%d_%H%M%S).log"[27m
+[A[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[CTRAIN_LOG="logs/train_$(date +%Y%m%d_%H%M%S).log"
+[A
+[?2004l[?2004h(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [7mnohup "$HOME/.conda/envs/pdl1-mage/bin/python" -u train_hu[27m[7mm[27m[7man_targets.py \ [27m
+[A[A[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Cnohup "$HOME/.conda/envs/pdl1-mage/bin/python" -u train_human_targets.py \
+[A
+[?2004lnohup: ignoring input and appending output to 'nohup.out'
+  > "$TRAIN_LOG" 2>&1 < /dev/null &
+
+echo "PID=$! | 로그=$TRAIN_LOG"
+
+^C
+[?2004h(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [7mnohup "$HOME/.conda/envs/pdl1-mage/bin/python" -u train_hu[27m[7mm[27m[7man_targets.py \ [27m
+[7m  > "$TRAIN_LOG" 2>&1 < /dev/null &[27m[A[A(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ nohup "$HOME/.conda/envs/pdl1-mage/bin/python" -u train_human_targets.py \
+  > "$TRAIN_LOG" 2>&1 < /dev/null &
+[?2004l[1] 169449
+[?2004h(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [7mecho "PID=$! | 로그=$TRAIN_LOG"[27m
+[A[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Cecho "PID=$! | 로그=$TRAIN_LOG"
+[A
+[?2004lPID=169449 | 로그=logs/train_20261126_124021.log
+[?2004h(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [7mtail -f "$TRAIN_LOG"[27mtail -f "$TRAIN_LOG"
+[?2004l/home/yuntae/.conda/envs/pdl1-mage/lib/python3.11/site-packages/transformers/utils/generic.py:260: FutureWarning: `torch.utils._pytree._register_pytree_node` is deprecated. Please use `torch.utils._pytree.register_pytree_node` instead.
+  torch.utils._pytree._register_pytree_node(
+/home/yuntae/.conda/envs/pdl1-mage/lib/python3.11/site-packages/transformers/utils/generic.py:260: FutureWarning: `torch.utils._pytree._register_pytree_node` is deprecated. Please use `torch.utils._pytree.register_pytree_node` instead.
+  torch.utils._pytree._register_pytree_node(
+[2026-11-26T12:40:54+09:00] 본학습 시작 | run=runs/human_targets_20261126_124050 | base=models/progen2-base | split=data/split_seed42_z4y18d35 | train=15476 valid=730 | seed=42 | epochs=5 lr=1e-05 accumulation=8 | GPU=NVIDIA GeForce RTX 5090
+epoch 1 | 400/15476행 | train NLL 0.3792
+epoch 1 | 800/15476행 | train NLL 0.3302
+epoch 1 | 1200/15476행 | train NLL 0.3038
+epoch 1 | 1600/15476행 | train NLL 0.2901
+epoch 1 | 2000/15476행 | train NLL 0.2774
+epoch 1 | 2400/15476행 | train NLL 0.2659
+epoch 1 | 2800/15476행 | train NLL 0.2587
+epoch 1 | 3200/15476행 | train NLL 0.2526
+epoch 1 | 3600/15476행 | train NLL 0.2453
+epoch 1 | 4000/15476행 | train NLL 0.2430
+epoch 1 | 4400/15476행 | train NLL 0.2405
+epoch 1 | 4800/15476행 | train NLL 0.2370
+epoch 1 | 5200/15476행 | train NLL 0.2351
+epoch 1 | 5600/15476행 | train NLL 0.2337
+epoch 1 | 6000/15476행 | train NLL 0.2316
+epoch 1 | 6400/15476행 | train NLL 0.2298
+epoch 1 | 6800/15476행 | train NLL 0.2274
+epoch 1 | 7200/15476행 | train NLL 0.2249
+epoch 1 | 7600/15476행 | train NLL 0.2224
+epoch 1 | 8000/15476행 | train NLL 0.2210
+epoch 1 | 8400/15476행 | train NLL 0.2190
+epoch 1 | 8800/15476행 | train NLL 0.2179
+epoch 1 | 9200/15476행 | train NLL 0.2165
+epoch 1 | 9600/15476행 | train NLL 0.2148
+epoch 1 | 10000/15476행 | train NLL 0.2131
+epoch 1 | 10400/15476행 | train NLL 0.2117
+epoch 1 | 10800/15476행 | train NLL 0.2105
+epoch 1 | 11200/15476행 | train NLL 0.2094
+epoch 1 | 11600/15476행 | train NLL 0.2078
+epoch 1 | 12000/15476행 | train NLL 0.2064
+epoch 1 | 12400/15476행 | train NLL 0.2051
+epoch 1 | 12800/15476행 | train NLL 0.2043
+epoch 1 | 13200/15476행 | train NLL 0.2031
+epoch 1 | 13600/15476행 | train NLL 0.2022
+epoch 1 | 14000/15476행 | train NLL 0.2014
+epoch 1 | 14400/15476행 | train NLL 0.2001
+epoch 1 | 14800/15476행 | train NLL 0.1991
+epoch 1 | 15200/15476행 | train NLL 0.1980
+[2026-11-26T12:58:02+09:00] epoch=1 | train NLL=0.1973 | valid NLL=0.5122
+[2026-11-26T12:58:03+09:00] 최적 모델 저장 | runs/human_targets_20261126_124050/best_epoch_1 | valid NLL=0.5122
+epoch 2 | 400/15476행 | train NLL 0.1417
+epoch 2 | 800/15476행 | train NLL 0.1409
+epoch 2 | 1200/15476행 | train NLL 0.1397
+epoch 2 | 1600/15476행 | train NLL 0.1402
+epoch 2 | 2000/15476행 | train NLL 0.1396
+epoch 2 | 2400/15476행 | train NLL 0.1382
+epoch 2 | 2800/15476행 | train NLL 0.1374
+epoch 2 | 3200/15476행 | train NLL 0.1376
+epoch 2 | 3600/15476행 | train NLL 0.1377
+epoch 2 | 4000/15476행 | train NLL 0.1371
+epoch 2 | 4400/15476행 | train NLL 0.1369
+epoch 2 | 4800/15476행 | train NLL 0.1369
+epoch 2 | 5200/15476행 | train NLL 0.1362
+epoch 2 | 5600/15476행 | train NLL 0.1353
+epoch 2 | 6000/15476행 | train NLL 0.1350
+epoch 2 | 6400/15476행 | train NLL 0.1343
+epoch 2 | 6800/15476행 | train NLL 0.1342
+epoch 2 | 7200/15476행 | train NLL 0.1346
+epoch 2 | 7600/15476행 | train NLL 0.1343
+epoch 2 | 8000/15476행 | train NLL 0.1340
+epoch 2 | 8400/15476행 | train NLL 0.1339
+epoch 2 | 8800/15476행 | train NLL 0.1335
+epoch 2 | 9200/15476행 | train NLL 0.1334
+epoch 2 | 9600/15476행 | train NLL 0.1334
+epoch 2 | 10000/15476행 | train NLL 0.1332
+epoch 2 | 10400/15476행 | train NLL 0.1330
+epoch 2 | 10800/15476행 | train NLL 0.1327
+epoch 2 | 11200/15476행 | train NLL 0.1328
+epoch 2 | 11600/15476행 | train NLL 0.1327
+epoch 2 | 12000/15476행 | train NLL 0.1329
+epoch 2 | 12400/15476행 | train NLL 0.1325
+epoch 2 | 12800/15476행 | train NLL 0.1324
+epoch 2 | 13200/15476행 | train NLL 0.1321
+epoch 2 | 13600/15476행 | train NLL 0.1320
+epoch 2 | 14000/15476행 | train NLL 0.1317
+epoch 2 | 14400/15476행 | train NLL 0.1314
+epoch 2 | 14800/15476행 | train NLL 0.1312
+epoch 2 | 15200/15476행 | train NLL 0.1309
+[2026-11-26T13:15:15+09:00] epoch=2 | train NLL=0.1308 | valid NLL=0.5105
+[2026-11-26T13:15:16+09:00] 최적 모델 저장 | runs/human_targets_20261126_124050/best_epoch_2 | valid NLL=0.5105
+epoch 3 | 400/15476행 | train NLL 0.1021
+epoch 3 | 800/15476행 | train NLL 0.0997
+epoch 3 | 1200/15476행 | train NLL 0.1008
+epoch 3 | 1600/15476행 | train NLL 0.1037
+epoch 3 | 2000/15476행 | train NLL 0.1031
+epoch 3 | 2400/15476행 | train NLL 0.1037
+epoch 3 | 2800/15476행 | train NLL 0.1031
+epoch 3 | 3200/15476행 | train NLL 0.1031
+epoch 3 | 3600/15476행 | train NLL 0.1030
+epoch 3 | 4000/15476행 | train NLL 0.1025
+epoch 3 | 4400/15476행 | train NLL 0.1025
+epoch 3 | 4800/15476행 | train NLL 0.1017
+epoch 3 | 5200/15476행 | train NLL 0.1015
+epoch 3 | 5600/15476행 | train NLL 0.1016
+epoch 3 | 6000/15476행 | train NLL 0.1018
+epoch 3 | 6400/15476행 | train NLL 0.1019
+epoch 3 | 6800/15476행 | train NLL 0.1019
+epoch 3 | 7200/15476행 | train NLL 0.1020
+epoch 3 | 7600/15476행 | train NLL 0.1020
+epoch 3 | 8000/15476행 | train NLL 0.1024
+epoch 3 | 8400/15476행 | train NLL 0.1027
+epoch 3 | 8800/15476행 | train NLL 0.1029
+epoch 3 | 9200/15476행 | train NLL 0.1032
+epoch 3 | 9600/15476행 | train NLL 0.1032
+epoch 3 | 10000/15476행 | train NLL 0.1029
+epoch 3 | 10400/15476행 | train NLL 0.1030
+epoch 3 | 10800/15476행 | train NLL 0.1029
+epoch 3 | 11200/15476행 | train NLL 0.1028
+epoch 3 | 11600/15476행 | train NLL 0.1028
+epoch 3 | 12000/15476행 | train NLL 0.1027
+epoch 3 | 12400/15476행 | train NLL 0.1028
+epoch 3 | 12800/15476행 | train NLL 0.1026
+epoch 3 | 13200/15476행 | train NLL 0.1026
+epoch 3 | 13600/15476행 | train NLL 0.1025
+epoch 3 | 14000/15476행 | train NLL 0.1027
+epoch 3 | 14400/15476행 | train NLL 0.1027
+epoch 3 | 14800/15476행 | train NLL 0.1027
+epoch 3 | 15200/15476행 | train NLL 0.1025
+[2026-11-26T13:32:24+09:00] epoch=3 | train NLL=0.1024 | valid NLL=0.5555
+epoch 4 | 400/15476행 | train NLL 0.0791
+epoch 4 | 800/15476행 | train NLL 0.0811
+epoch 4 | 1200/15476행 | train NLL 0.0797
+epoch 4 | 1600/15476행 | train NLL 0.0800
+epoch 4 | 2000/15476행 | train NLL 0.0806
+epoch 4 | 2400/15476행 | train NLL 0.0812
+epoch 4 | 2800/15476행 | train NLL 0.0815
+epoch 4 | 3200/15476행 | train NLL 0.0816
+epoch 4 | 3600/15476행 | train NLL 0.0816
+epoch 4 | 4000/15476행 | train NLL 0.0821
+epoch 4 | 4400/15476행 | train NLL 0.0824
+epoch 4 | 4800/15476행 | train NLL 0.0827
+epoch 4 | 5200/15476행 | train NLL 0.0827
+epoch 4 | 5600/15476행 | train NLL 0.0828
+epoch 4 | 6000/15476행 | train NLL 0.0829
+epoch 4 | 6400/15476행 | train NLL 0.0827
+epoch 4 | 6800/15476행 | train NLL 0.0828
+epoch 4 | 7200/15476행 | train NLL 0.0829
+epoch 4 | 7600/15476행 | train NLL 0.0832
+epoch 4 | 8000/15476행 | train NLL 0.0832
+epoch 4 | 8400/15476행 | train NLL 0.0832
+epoch 4 | 8800/15476행 | train NLL 0.0833
+epoch 4 | 9200/15476행 | train NLL 0.0833
+epoch 4 | 9600/15476행 | train NLL 0.0832
+epoch 4 | 10000/15476행 | train NLL 0.0832
+epoch 4 | 10400/15476행 | train NLL 0.0832
+epoch 4 | 10800/15476행 | train NLL 0.0834
+epoch 4 | 11200/15476행 | train NLL 0.0835
+epoch 4 | 11600/15476행 | train NLL 0.0835
+epoch 4 | 12000/15476행 | train NLL 0.0837
+epoch 4 | 12400/15476행 | train NLL 0.0839
+epoch 4 | 12800/15476행 | train NLL 0.0839
+epoch 4 | 13200/15476행 | train NLL 0.0841
+epoch 4 | 13600/15476행 | train NLL 0.0842
+epoch 4 | 14000/15476행 | train NLL 0.0842
+epoch 4 | 14400/15476행 | train NLL 0.0843
+epoch 4 | 14800/15476행 | train NLL 0.0843
+epoch 4 | 15200/15476행 | train NLL 0.0844
+[2026-11-26T13:49:32+09:00] epoch=4 | train NLL=0.0844 | valid NLL=0.6170
+epoch 5 | 400/15476행 | train NLL 0.0676
+epoch 5 | 800/15476행 | train NLL 0.0673
+epoch 5 | 1200/15476행 | train NLL 0.0676
+epoch 5 | 1600/15476행 | train NLL 0.0680
+epoch 5 | 2000/15476행 | train NLL 0.0677
+epoch 5 | 2400/15476행 | train NLL 0.0681
+epoch 5 | 2800/15476행 | train NLL 0.0683
+epoch 5 | 3200/15476행 | train NLL 0.0685
+epoch 5 | 3600/15476행 | train NLL 0.0688
+epoch 5 | 4000/15476행 | train NLL 0.0693
+epoch 5 | 4400/15476행 | train NLL 0.0696
+epoch 5 | 4800/15476행 | train NLL 0.0696
+epoch 5 | 5200/15476행 | train NLL 0.0699
+epoch 5 | 5600/15476행 | train NLL 0.0701
+epoch 5 | 6000/15476행 | train NLL 0.0701
+epoch 5 | 6400/15476행 | train NLL 0.0702
+epoch 5 | 6800/15476행 | train NLL 0.0704
+epoch 5 | 7200/15476행 | train NLL 0.0703
+epoch 5 | 7600/15476행 | train NLL 0.0705
+epoch 5 | 8000/15476행 | train NLL 0.0707
+epoch 5 | 8400/15476행 | train NLL 0.0708
+epoch 5 | 8800/15476행 | train NLL 0.0709
+epoch 5 | 9200/15476행 | train NLL 0.0711
+epoch 5 | 9600/15476행 | train NLL 0.0712
+epoch 5 | 10000/15476행 | train NLL 0.0713
+epoch 5 | 10400/15476행 | train NLL 0.0713
+epoch 5 | 10800/15476행 | train NLL 0.0713
+epoch 5 | 11200/15476행 | train NLL 0.0714
+epoch 5 | 11600/15476행 | train NLL 0.0715
+epoch 5 | 12000/15476행 | train NLL 0.0715
+epoch 5 | 12400/15476행 | train NLL 0.0717
+epoch 5 | 12800/15476행 | train NLL 0.0718
+epoch 5 | 13200/15476행 | train NLL 0.0718
+epoch 5 | 13600/15476행 | train NLL 0.0719
+epoch 5 | 14000/15476행 | train NLL 0.0719
+epoch 5 | 14400/15476행 | train NLL 0.0720
+epoch 5 | 14800/15476행 | train NLL 0.0720
+epoch 5 | 15200/15476행 | train NLL 0.0721
+[2026-11-26T14:06:40+09:00] epoch=5 | train NLL=0.0721 | valid NLL=0.6864
+[2026-11-26T14:06:40+09:00] 본학습 완료 | run=runs/human_targets_20261126_124050 | best valid NLL=0.5105
+
+q
+^C
+[1]+  Done                    nohup "$HOME/.conda/envs/pdl1-mage/bin/python" -u train_human_targets.py > "$TRAIN_LOG" 2>&1 < /dev/null
+[?2004h(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ cat runs/human [K_targets[K[K[K[K[K[K[K[K[K[K[K[K[K[K[K[K[K[K[K[K[K[K[7mcat runs/human_targets_20261126_124050/metrics.jsonl[27m
+[A[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ccat runs/human_targets_20261126_124050/metrics.jsonl
+[A
+[?2004l{"epoch": 1, "train_nll": 0.1973485400490376, "valid_nll": 0.5121751425133924}
+{"epoch": 2, "train_nll": 0.13082630566494152, "valid_nll": 0.5105185254480272}
+{"epoch": 3, "train_nll": 0.10243780762044519, "valid_nll": 0.5554896090173221}
+{"epoch": 4, "train_nll": 0.08442809301784916, "valid_nll": 0.6169883313086796}
+{"epoch": 5, "train_nll": 0.07208430459204275, "valid_nll": 0.6863990948695804}
+[?2004h(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [7mcat runs/human_targets_20261126_124050/best_checkpoint.txt[27m
+[A[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ccat runs/human_targets_20261126_124050/best_checkpoint.txt
+[A
+[?2004l/home/yuntae/genAI/MAGE_human_targets/runs/human_targets_20261126_124050/best_epoch_2
+[?2004h(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [7mtail -n 5 logs/worklog.md[27mtail -n 5 logs/worklog.md
+[?2004l- [2026-11-26T13:49:32+09:00] epoch=4 | train NLL=0.0844 | valid NLL=0.6170
+
+- [2026-11-26T14:06:40+09:00] epoch=5 | train NLL=0.0721 | valid NLL=0.6864
+
+- [2026-11-26T14:06:40+09:00] 본학습 완료 | run=runs/human_targets_20261126_124050 | best valid NLL=0.5105
+[?2004h(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ (
+set -e
+cd ~/genAI/MAGE_human_targets
+export CUDA_DEVICE_ORDER=PCI_BUS_ID
+export CUDA_VISIBLE_DEVICES=0
+export PYTHONPATH="$HOME/genAI/PDL1_Antibodygenerator_project/항체실험/외부코드/progen2${PYTHONPATH:+:$PYTHONPATH}"
+
+"$HOME/.conda/envs/pdl1-mage/bin/python" -u - <<'PY'
+import csv
+import gc
+import json
+import math
+import tempfile
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+import torch
+import torch.nn.functional as F
+from tokenizers import Tokenizer
+from progen.modeling_progen import ProGenForCausalLM
+
+run = Path("runs/human_targets_20261126_124050")
+split = Path("data/split_seed42_z4y18d35")
+[7mbest = Path((run / "best_checkpoint.txt").read_text().strip())[27m
+[7mtok = Tokenizer.from_file(str(best / "tokenizer.json"))[27m
+[7mtok.no_truncation()[27m
+[7mtok.no_padding()[27m
+[7msep_id = tok.token_to_id("[SEP]")[27m
+[7mlc_id = tok.token_to_id("[LC]")[27m
+
+[7mdef read_rows(name):[27m
+[7m    with (split / f"{name}.csv").open(encoding="utf-8-sig", newline="") as f:[27m
+[7m        return list(csv.DictReader(f))[27m
+
+[7mtest = read_rows("test")[27m
+[7mif not test:[27m
+[7m    raise ValueError("테스트셋이 비어 있어요.")[27m
+[7mfor name in ("train", "valid"):[27m
+[7m    other = read_rows(name)[27m
+[7m    for key in ("uniprot", "antigen_seq"):[27m
+[7m        overlap = {r[key].strip() for r in test} & {r[key].strip() for r in other}[27m
+[7m        if overlap:[27m
+[7m            raise ValueError(f"test와 {name}에 {key} 중복 {len(overlap)}개")[27m
+
+[7mexamples = [][27m
+[7mfor r in test:[27m
+[7m    ag, vh, vl = (r[k].strip() for k in ("antigen_seq", "VH_AA", "VL_AA"))[27m
+[7m    ids = tok.encode(f"{ag}[SEP]{vh}[LC]{vl}").ids[27m
+[7m    sep = ids.index(sep_id)[27m
+[7m    lc = ids.index(lc_id)[27m
+[7m    if not (0 < sep < lc < len(ids) - 1 and len(ids) <= 1024):[27m
+[7m        raise ValueError(f"입력 형식 확인 필요: {r['id']}")[27m
+[7m    examples.append((r, ids, sep))[27m
+
+[7mout = Path(tempfile.mkdtemp(prefix="test_eval_", dir=run))[27m
+[7msummary = {}[27m
+[7mprint(f"평가 시작 | {len(test)}행 | 결과 폴더 {out}", flush=True)[27m
+
+[7mfor label, checkpoint in [("base", Path("models/progen2-base")), ("trained", best)]:[27m
+[7m    model = ProGenForCausalLM.from_pretrained(str(checkpoint), local_files_only=True)[27m
+[7m    model.cuda().eval()[27m
+[7m    by_target = defaultdict(lambda: [0.0, 0])[27m
+[7m    with (out / f"{label}_per_row.csv").open("w", newline="", encoding="utf-8-sig") as f:[27m
+[7m        writer = csv.writer(f)[27m
+[7m        writer.writerow(["id", "uniprot", "source", "tokens", "nll"])[27m
+[7m        with torch.inference_mode():[27m
+[7m            for r, ids, sep in examples:[27m
+[7m                x = torch.tensor([ids], device="cuda")[27m
+[7m                with torch.autocast("cuda", dtype=torch.bfloat16):[27m
+[7m                    logits = model(input_ids=x, use_cache=False).logits[27m
+[7m                targets = x[0, sep + 1:][27m
+[7m                loss = F.cross_entropy([27m
+[7m                    logits[0, sep:-1].float(), targets, reduction="sum"[27m
+[7m                ).item()[27m
+[7m                if not math.isfinite(loss):[27m
+[7m                    raise ValueError(f"유한하지 않은 loss: {label}, {r['id']}")[27m
+[7m                n = targets.numel()[27m
+[7m                group = by_target[r["uniprot"].strip()][27m
+[7m                group[0] += loss[27m
+[7m                group[1] += n[27m
+[7m                writer.writerow([r["id"], r["uniprot"], r["source"], n, loss / n])[27m[7m    totals = list(by_target.values())[27m[7m    summary[label] = {[27m[7m        "checkpoint": str(checkpoint),[27m[7m        "rows": len(examples),[27m[7m        "targets": len(totals),[27m[7m        "token_weighted_nll": sum(s for s, n in totals) / sum(n for s, n in totals),[27m[7m        "target_macro_nll": sum(s / n for s, n in totals) / len(totals),[27m[7m    }[27m[7m    print(label, summary[label], flush=True)[27m[7m    del model[27m[7m    gc.collect()[27m[7m    torch.cuda.empty_cache()[27m[7m(out / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")[27m[7mstamp = datetime.now().astimezone().isoformat(timespec="seconds")[27m[7mwith Path("logs/worklog.md").open("a", encoding="utf-8") as f:[27m[7m    f.write(f"\n- [{stamp}] 테스트 평가 완료 | 결과={out} | "[27m[7m            f"base NLL={summary['base']['token_weighted_nll']:.4f} | "[27m[7m            f"trained NLL={summary['trained']['token_weighted_nll']:.4f}\n")[27m[7mprint("테스트 평가 완료:", out / "summary.json")[27m[7mPY[27m[7m)[27m[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[A[Abest = Path((run / "best_checkpoint.txt").read_text().strip())
+tok = Tokenizer.from_file(str(best / "tokenizer.json"))
+tok.no_truncation()
+tok.no_padding()
+sep_id = tok.token_to_id("[SEP]")
+lc_id = tok.token_to_id("[LC]")
+
+def read_rows(name):
+    with (split / f"{name}.csv").open(encoding="utf-8-sig", newline="") as f:
+        return list(csv.DictReader(f))
+
+test = read_rows("test")
+if not test:
+    raise ValueError("테스트셋이 비어 있어요.")
+for name in ("train", "valid"):
+    other = read_rows(name)
+    for key in ("uniprot", "antigen_seq"):
+        overlap = {r[key].strip() for r in test} & {r[key].strip() for r in other}
+        if overlap:
+            raise ValueError(f"test와 {name}에 {key} 중복 {len(overlap)}개")
+
+examples = []
+for r in test:
+    ag, vh, vl = (r[k].strip() for k in ("antigen_seq", "VH_AA", "VL_AA"))
+    ids = tok.encode(f"{ag}[SEP]{vh}[LC]{vl}").ids
+    sep = ids.index(sep_id)
+    lc = ids.index(lc_id)
+    if not (0 < sep < lc < len(ids) - 1 and len(ids) <= 1024):
+        raise ValueError(f"입력 형식 확인 필요: {r['id']}")
+    examples.append((r, ids, sep))
+
+out = Path(tempfile.mkdtemp(prefix="test_eval_", dir=run))
+summary = {}
+print(f"평가 시작 | {len(test)}행 | 결과 폴더 {out}", flush=True)
+
+for label, checkpoint in [("base", Path("models/progen2-base")), ("trained", best)]:
+    model = ProGenForCausalLM.from_pretrained(str(checkpoint), local_files_only=True)
+    model.cuda().eval()
+    by_target = defaultdict(lambda: [0.0, 0])
+    with (out / f"{label}_per_row.csv").open("w", newline="", encoding="utf-8-sig") as f:
+        writer = csv.writer(f)
+        writer.writerow(["id", "uniprot", "source", "tokens", "nll"])
+        with torch.inference_mode():
+            for r, ids, sep in examples:
+                x = torch.tensor([ids], device="cuda")
+                with torch.autocast("cuda", dtype=torch.bfloat16):
+                    logits = model(input_ids=x, use_cache=False).logits
+                targets = x[0, sep + 1:]
+                loss = F.cross_entropy(
+                    logits[0, sep:-1].float(), targets, reduction="sum"
+                ).item()
+                if not math.isfinite(loss):
+                    raise ValueError(f"유한하지 않은 loss: {label}, {r['id']}")
+                n = targets.numel()
+                group = by_target[r["uniprot"].strip()]
+                group[0] += loss
+                group[1] += n
+                writer.writerow([r["id"], r["uniprot"], r["source"], n, loss / n])    totals = list(by_target.values())    summary[label] = {        "checkpoint": str(checkpoint),        "rows": len(examples),        "targets": len(totals),        "token_weighted_nll": sum(s for s, n in totals) / sum(n for s, n in totals),        "target_macro_nll": sum(s / n for s, n in totals) / len(totals),    }    print(label, summary[label], flush=True)    del model    gc.collect()    torch.cuda.empty_cache()(out / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")stamp = datetime.now().astimezone().isoformat(timespec="seconds")with Path("logs/worklog.md").open("a", encoding="utf-8") as f:    f.write(f"\n- [{stamp}] 테스트 평가 완료 | 결과={out} | "            f"base NLL={summary['base']['token_weighted_nll']:.4f} | "            f"trained NLL={summary['trained']['token_weighted_nll']:.4f}\n")print("테스트 평가 완료:", out / "summary.json")PY)
+[?2004l/home/yuntae/.conda/envs/pdl1-mage/lib/python3.11/site-packages/transformers/utils/generic.py:260: FutureWarning: `torch.utils._pytree._register_pytree_node` is deprecated. Please use `torch.utils._pytree.register_pytree_node` instead.
+  torch.utils._pytree._register_pytree_node(
+/home/yuntae/.conda/envs/pdl1-mage/lib/python3.11/site-packages/transformers/utils/generic.py:260: FutureWarning: `torch.utils._pytree._register_pytree_node` is deprecated. Please use `torch.utils._pytree.register_pytree_node` instead.
+  torch.utils._pytree._register_pytree_node(
+평가 시작 | 874행 | 결과 폴더 runs/human_targets_20261126_124050/test_eval_v468k91b
+base {'checkpoint': 'models/progen2-base', 'rows': 874, 'targets': 51, 'token_weighted_nll': 1.3247851650609255, 'target_macro_nll': 1.3221111757332398}
+trained {'checkpoint': '/home/yuntae/genAI/MAGE_human_targets/runs/human_targets_20261126_124050/best_epoch_2', 'rows': 874, 'targets': 51, 'token_weighted_nll': 0.5407562567135675, 'target_macro_nll': 0.5506256773783003}
+테스트 평가 완료: runs/human_targets_20261126_124050/test_eval_v468k91b/summary.json
+[?2004h(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_h
+uman_targets[00m$ 
+[?2004l[?2004h(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_h
+uman_targets[00m$ [7mCUDA_DEVICE_ORD[27m
+[7mER=PCI_BUS_ID CUDA_VISIBLE_DE[27m[7mV[27m[7mICES=0 \ [27m
+[7m  "$HOME/.conda/envs/pdl1-mag[27m[7me[27m[7m/bin/python" -u compare_mage[27m[7m.[27m[7mpy[27m[A[A[A[A[ACUDA_DEVICE_ORD
+ER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=0 \
+  "$HOME/.conda/envs/pdl1-mage/bin/python" -u compare_mage.py
+[?2004l/home/yuntae/.conda/envs/pdl1-mage/lib/python3.11/site-packages/transformers/utils/generic.py:260: FutureWarning: `torch.utils._pytree._register_pytree_node` is deprecated. Please use `torch.utils._pytree.register_pytree_node` instead.
+  torch.utils._pytree._register_pytree_node(
+/home/yuntae/.conda/envs/pdl1-mage/lib/python3.11/site-packages/transformers/utils/generic.py:260: FutureWarning: `torch.utils._pytree._register_pytree_node` is deprecated. Please use `torch.utils._pytree.register_pytree_node` instead.
+  torch.utils._pytree._register_pytree_node(
+100/874
+200/874
+300/874
+400/874
+500/874
+600/874
+700/874
+800/874
+{
+  "original_MAGE": {
+    "token_weighted_nll": 0.6881116114908351,
+    "target_macro_nll": 0.712260770660364
+  },
+  "trained": {
+    "token_weighted_nll": 0.5407562567135675,
+    "target_macro_nll": 0.5506256773783003
+  },
+  "rows": 874,
+  "targets": 51,
+  "trained_wins": 46
+} 
+저장: /home/yuntae/genAI/MAGE_human_targets/runs/human_targets_20261126_124050/mage_comparison_ye1odq7d
+[?2004h(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_h
+uman_targets[00m$ [7mmkdir -p logs[27m
+[A[Cmkdir -p logs
+[A
+[?2004l[?2004h(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_h
+uman_targets[00m$ [7mLOG="logs/lora_[27m
+[7m$(date +%Y%m%d_%H%M%S).log"[27m
+[A[A[CLOG="logs/lora_
+$(date +%Y%m%d_%H%M%S).log"
+[A
+[?2004l[?2004h(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_h
+uman_targets[00m$ [7mCUDA_DEVICE_ORD[27m
+[7mER=PCI_BUS_ID CUDA_VISIBLE_DE[27m[7mV[27m[7mICES=0 \ [27m
+[7m  nohup "$HOME/.conda/envs/pd[27m[7ml[27m[7m1-mage/bin/python" -u train_[27m[7mh[27m[7muman_lora.py \ [27m
+[7m  > "$LOG" 2>&1 < /dev/null &[27m 
+[7mecho "PID=$! | 로그=$LOG"[27m[A[A[A[A[A[A[A[A[CCUDA_DEVICE_ORD
+ER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=0 \
+  nohup "$HOME/.conda/envs/pdl1-mage/bin/python" -u train_human_lora.py \
+  > "$LOG" 2>&1 < /dev/null & 
+echo "PID=$! | 로그=$LOG"
+[?2004l[1] 173475
+PID=173475 | 로그=logs/lora_20261127_133810.log
+[?2004h(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_h
+uman_targets[00m$ 
+[?2004l[?2004h(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_h
+uman_targets[00m$ [7mtail -f "$LOG"[27m[Ctail -f "$LOG"
+[?2004l/home/yuntae/.conda/envs/pdl1-mage/lib/python3.11/site-packages/transformers/utils/generic.py:260: FutureWarning: `torch.utils._pytree._register_pytree_node` is deprecated. Please use `torch.utils._pytree.register_pytree_node` instead.
+  torch.utils._pytree._register_pytree_node(
+{"stage": "start", "base": "/home/yuntae/genAI/MAGE_human_targets/runs/human_targets_20261126_124050/best_epoch_2", "split": "/home/yuntae/genAI/MAGE_human_targets/data/split_seed42_z4y18d35", "seed": 42, "rank": 8, "alpha": 16, "dropout": 0.05, "lr": 1e-05, "accumulation": 8, "epochs": 2, "target_layers": 54, "time": "2026-11-27T13:38:30.222679+09:00", "run": "/home/yuntae/genAI/MAGE_human_targets/runs/lora_9m5z07y3"}
+{"stage": "baseline", "target_macro_nll": 0.4854150259111316, "token_weighted_nll": 0.5105185254480272, "time": "2026-11-27T13:38:43.442810+09:00", "run": "/home/yuntae/genAI/MAGE_human_targets/runs/lora_9m5z07y3"}
+{"stage": "freeze_verified", "trainable_parameters": 1990656, "time": "2026-11-27T13:38:44.504276+09:00", "run": "/home/yuntae/genAI/MAGE_human_targets/runs/lora_9m5z07y3"}
+epoch 1: 800/15476
+epoch 1: 1600/15476
+epoch 1: 2400/15476
+epoch 1: 3200/15476
+epoch 1: 4000/15476
+epoch 1: 4800/15476
+epoch 1: 5600/15476
+epoch 1: 6400/15476
+epoch 1: 7200/15476
+epoch 1: 8000/15476
+epoch 1: 8800/15476
+epoch 1: 9600/15476
+epoch 1: 10400/15476
+epoch 1: 11200/15476
+epoch 1: 12000/15476
+epoch 1: 12800/15476
+epoch 1: 13600/15476
+epoch 1: 14400/15476
+epoch 1: 15200/15476
+{"stage": "validation", "epoch": 1, "adapter": "/home/yuntae/genAI/MAGE_human_targets/runs/lora_9m5z07y3/adapter_epoch_1", "target_macro_nll": 0.5175255740457265, "token_weighted_nll": 0.5498351112380049, "time": "2026-11-27T13:52:36.116636+09:00", "run": "/home/yuntae/genAI/MAGE_human_targets/runs/lora_9m5z07y3"}
+epoch 2: 800/15476
+epoch 2: 1600/15476
+epoch 2: 2400/15476
+epoch 2: 3200/15476
+epoch 2: 4000/15476
+epoch 2: 4800/15476
+epoch 2: 5600/15476
+epoch 2: 6400/15476
+epoch 2: 7200/15476
+epoch 2: 8000/15476
+epoch 2: 8800/15476
+epoch 2: 9600/15476
+epoch 2: 10400/15476
+epoch 2: 11200/15476
+epoch 2: 12000/15476
+epoch 2: 12800/15476
+epoch 2: 13600/15476
+epoch 2: 14400/15476
+epoch 2: 15200/15476
+{"stage": "validation", "epoch": 2, "adapter": "/home/yuntae/genAI/MAGE_human_targets/runs/lora_9m5z07y3/adapter_epoch_2", "target_macro_nll": 0.5168348535926078, "token_weighted_nll": 0.5503024355493672, "time": "2026-11-27T14:06:27.876936+09:00", "run": "/home/yuntae/genAI/MAGE_human_targets/runs/lora_9m5z07y3"}
+{"stage": "completed", "selected": "/home/yuntae/genAI/MAGE_human_targets/runs/human_targets_20261126_124050/best_epoch_2", "baseline_macro": 0.4854150259111316, "best_macro": 0.4854150259111316, "time": "2026-11-27T14:06:27.877021+09:00", "run": "/home/yuntae/genAI/MAGE_human_targets/runs/lora_9m5z07y3"}
+^C
+[1]+  Done                    CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=0 nohup "$HOME/.conda/envs/pdl1-mage/bin/python" -u train_human_lora.py > "$LOG" 2>&1 < /dev/null
+[?2004h(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_h
+uman_targets[00m$ [7mcd ~/genAI/MAGE[27m
+[7m_human_targets &&[27m
+[7m"$HOME/.conda/envs/pdl1-mage/[27m[7mb[27m[7min/python" mage_report.py &&[27m 
+[7mls mage_report/target_differe[27m[7mn[27m[7mces.{png,svg}[27m[A[A[A[A[A[A[Ccd ~/genAI/MAGE
+_human_targets &&
+"$HOME/.conda/envs/pdl1-mage/bin/python" mage_report.py && 
+ls mage_report/target_differences.{png,svg}
+[?2004l[0m[01;35mmage_report/target_differences.png[0m[K
+[01;35mmage_report/target_differences.svg[0m[K
+[?2004h(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_h
+uman_targets[00m$ [K[A[K[A[K(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ [K(pdl1-mage) ]0;yuntae@user-System-Product-Name: ~/genAI/MAGE_human_targets[01;32myuntae@user-System-Product-Name[00m:[01;34m~/genAI/MAGE_human_targets[00m$ 
+Script done on 2026-12-01 12:23:38+09:00 [COMMAND_EXIT_CODE="0"]

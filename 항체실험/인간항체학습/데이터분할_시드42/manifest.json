@@ -1,0 +1,49 @@
+{
+  "설명": "MAGE 방식 입력으로 사람 단백질 표적-항체 쌍을 학습/검증/테스트로 나눈 고정 분할. 서버 원본 디렉터리 이름은 data/split_seed42_z4y18d35 이다.",
+  "seed": 42,
+  "최대_토큰": 1024,
+  "입력_형식": "antigen_seq[SEP]VH_AA[LC]VL_AA",
+  "열": ["id", "antigen_seq", "VH_AA", "VL_AA", "antigen_name", "uniprot", "source", "source_id", "antigen_basis", "antibody_origin", "evidence", "method", "value"],
+  "인코딩": "UTF-8 with BOM",
+  "원본": {
+    "경로": "datasets/2안_사람단백질_18507쌍_MAGE_2번쨰_실험용.csv",
+    "행": 18507,
+    "sha256": "b34a0f7be329fab1033f4afcbc2938028302873a6d4b00bf4d643d1e677fa82f",
+    "비고": "파일명의 '2번쨰'는 원본 오타다. worklog.md에 기록된 SHA-256과 대조하기 위해 이름을 그대로 보존했다."
+  },
+  "분할": {
+    "train.csv": {
+      "행": 15476,
+      "표적수": 406,
+      "sha256": "c07f93684f83e2f8c1fb3e9a325af876263519bad74d63157c77fefc8ded0326"
+    },
+    "valid.csv": {
+      "행": 730,
+      "표적수": 51,
+      "sha256": "30dc5cd0df1a953c09b1e35fe74cc1228d2c78b5a1a8f61fa12941331613041d"
+    },
+    "test.csv": {
+      "행": 874,
+      "표적수": 51,
+      "sha256": "d2a4804c32b6d3ad0e2b03450005e661ef3b1272fdd67997e6a6fa6d0a6e71c3"
+    },
+    "excluded_length.csv": {
+      "행": 1427,
+      "sha256": "ac777e462da87c8a809ca7c664ca2d9f2ed2135bf0e045a3337a524d02ad5731",
+      "비고": "토큰 1024 초과로 제외한 행"
+    }
+  },
+  "행수_합계_확인": "15476 + 730 + 874 + 1427 = 18507",
+  "표적_분리_확인": {
+    "방식": "uniprot 단위로 분리했다. 세 분할이 표적을 공유하지 않는다.",
+    "train_valid_교집합": 0,
+    "train_test_교집합": 0,
+    "valid_test_교집합": 0,
+    "확인방법": "train/valid/test.csv의 uniprot 열을 CSV 인용부호까지 처리해 파싱한 뒤 집합 교집합을 계산했다. test의 표적 51개는 결과/테스트평가/summary.json의 targets 값과 일치한다.",
+    "확인일": "2026-12-01"
+  },
+  "미확인": [
+    "분할을 만든 스크립트는 파일로 저장되지 않았다. 어떤 기준으로 표적을 세 분할에 배정했는지(무작위 배정인지 크기 균형을 맞췄는지)는 재현할 수 없다.",
+    "표적 단위로 분리했다는 사실은 위와 같이 결과 파일에서 직접 확인한 것이고, 분할 코드로 확인한 것은 아니다."
+  ]
+}
