@@ -136,6 +136,10 @@ python 항체실험/LoRA.py --mode train
 
 ## 실험 3. 구조 예측과 도킹 최종 결과 — 2026-11-19 완료
 
+![ColabFold Fv 구조 예측 신뢰도 비교](항체실험/공유결과/구조평가_20261115/ColabFold_Fv_summary.png)
+
+**ColabFold 구조 예측 분포.** 원본 MAGE 20쌍, LoRA 20쌍, 양성 대조군 2쌍의 항체 Fv를 비교했다. 각 점은 항체 한 쌍이고, 검은 가로선은 그룹 중앙값이다. A는 VH·VL의 평균 pLDDT, B는 중쇄와 경쇄의 CDR 6개별 평균 pLDDT, C는 VH→VL과 VL→VH의 평균 PAE(Å)를 보여준다. pLDDT가 높을수록 해당 구간의 구조 예측 신뢰도가 높으며, PAE가 낮을수록 두 사슬의 상대 배치에 대한 예측 불확실성이 작다. [ColabFold 후보별 결과표 CSV](항체실험/공유결과/구조평가_20261115/ColabFold_Fv_results.csv)
+
 원본 MAGE 20쌍 + LoRA 20쌍 + 양성 대조군 2쌍의 Fv 및 공통 PD-L1 ECD를 ColabFold로 예측해 **43/43개 구조**를 로컬에 보존했다. 구조 신뢰도는 [Fv별 pLDDT·VH–VL PAE 요약](항체실험/공유결과/구조평가_20261115/folding_summary.json)에서 확인한다. 이 지표는 PD-L1과의 결합력이 아니다.
 
 **42/42쌍의 도킹·분석을 완료했다.** 분석에는 실험 2에서 선별한 MAGE 20쌍과 LoRA 20쌍, 양성 대조군 atezolizumab과 durvalumab이 포함된다.
