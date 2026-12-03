@@ -19,3 +19,18 @@
 [보충 그래프](생성항체_보충분석.png) · [단계별 집계](stage_summary.json) · [2,000회 시도별 지표](전체후보_단계별지표.csv) · [최종 20쌍 CSV](LoRA_최종후보.csv) · [FASTA](LoRA_최종후보.fasta)
 
 [LoRA 전 생성 설정](MAGE_generation_settings.json) · [LoRA 후 생성 설정](LoRA_generation_settings.json) · [분석 환경과 참조 집합](analysis_provenance.json)
+
+## FR4 완전성을 조건으로 한 OASis 보조 분석
+
+ANARCI의 IMGT 번호에서 VH 128번과 VL 127번까지 확인된 항체의 가변영역을 추출했다. LoRA 전에는 EOS 조건만 탈락한 947건 중 945건이 이 기준을 충족했다. 이 945건의 VL은 FR4 이후에 7–32개 잔기를 추가로 생성했다(중앙값 21개). LoRA 후에는 기본 검사 통과 847건 중 818건이 동일한 FR4 기준을 충족했다. 두 군 모두 IMGT가 주석화한 가변영역을 대상으로 기존과 같은 OASis 데이터베이스와 10% 공여자 기준을 적용했다.
+
+![FR4가 완전한 항체의 OASis 분포와 통과 비율](FR4_OASis_comparison.png)
+
+| 집단 | 평가 건수 | OASis 중앙값 | OASis ≥ 0.70 |
+|---|---:|---:|---:|
+| LoRA 전 | 945 | 0.7757 | 576 (61.0%) |
+| LoRA 후 | 818 | 0.7799 | 548 (67.0%) |
+
+왼쪽은 누적분포이며 같은 점수에서 곡선이 낮을수록 그 점수 이하인 후보의 비율이 작다. 오른쪽은 각 분석 집단에서 OASis 0.70 이상을 기록한 비율이다. 그룹별 비율 차이는 6.04%p다. 두 분석 집단의 크기와 선별 경로가 다르므로 각 집단 내의 기술통계로 해석한다. 생성 시도 전체의 성공률은 위 단계별 표에서 확인할 수 있다.
+
+[FR4 점검표](fr4_audit.csv) · [완전성 집계](fr4_audit_summary.json) · [후보별 OASis](fr4_oasis_scores.csv) · [OASis 집계](fr4_oasis_summary.json) · [채점 및 시각화 코드](compare_fr4_oasis.py)

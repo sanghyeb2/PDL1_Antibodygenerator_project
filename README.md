@@ -18,6 +18,8 @@
 
 LoRA 전에는 975건이 250토큰 한도까지 종료 토큰을 생성하지 않았고, 947건은 종료 토큰 조건만 충족하지 못했다. 따라서 LoRA 전에는 OASis 평가 표본이 0건이다. LoRA 후 OASis 중앙값 0.7799는 평가가 가능했던 847건에서 집계했다.
 
+**FR4 보조 분석.** 양쪽에서 IMGT로 확인한 완전한 VH·VL 가변영역만 채점했을 때 OASis ≥ 0.70 비율은 **LoRA 전 61.0% (576/945), LoRA 후 67.0% (548/818)**였다. [보조 분석 그래프](항체실험/공유결과/인간항체_실험2_시드42/FR4_OASis_comparison.png)
+
 [상세 해석과 파일](항체실험/공유결과/인간항체_실험2_시드42/README.md)
 
 원본 MAGE 프로젝트의 결과와 실행 환경은 [main의 README](https://github.com/sanghyeb2/PDL1_Antibodygenerator_project/blob/main/README.md)에서 확인할 수 있다.

@@ -1,0 +1,53 @@
+{
+  "MAGE_EOS_False": {
+    "checked": 947,
+    "vh_annotated": 947,
+    "vl_annotated": 947,
+    "both_annotated": 947,
+    "vh_canonical_end": 945,
+    "vl_canonical_end": 947,
+    "both_canonical_ends": 945,
+    "both_end_at_input_boundary": 0,
+    "vl_imgt_end_for_annotated_vl": {
+      "127": 947
+    }
+  },
+  "MAGE_EOS_True": {
+    "checked": 0,
+    "vh_annotated": 0,
+    "vl_annotated": 0,
+    "both_annotated": 0,
+    "vh_canonical_end": 0,
+    "vl_canonical_end": 0,
+    "both_canonical_ends": 0,
+    "both_end_at_input_boundary": 0,
+    "vl_imgt_end_for_annotated_vl": {}
+  },
+  "LoRA_EOS_False": {
+    "checked": 0,
+    "vh_annotated": 0,
+    "vl_annotated": 0,
+    "both_annotated": 0,
+    "vh_canonical_end": 0,
+    "vl_canonical_end": 0,
+    "both_canonical_ends": 0,
+    "both_end_at_input_boundary": 0,
+    "vl_imgt_end_for_annotated_vl": {}
+  },
+  "LoRA_EOS_True": {
+    "checked": 847,
+    "vh_annotated": 847,
+    "vl_annotated": 847,
+    "both_annotated": 847,
+    "vh_canonical_end": 827,
+    "vl_canonical_end": 837,
+    "both_canonical_ends": 818,
+    "both_end_at_input_boundary": 818,
+    "vl_imgt_end_for_annotated_vl": {
+      "127": 837,
+      "120": 7,
+      "126": 1,
+      "125": 2
+    }
+  }
+}
