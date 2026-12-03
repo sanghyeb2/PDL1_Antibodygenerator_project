@@ -102,9 +102,16 @@ def set_seed(seed):
     torch.backends.cuda.matmul.allow_tf32=False
     torch.backends.cudnn.allow_tf32=False
 
+def load_tokenizer():
+    from transformers import PreTrainedTokenizerFast
+    if (CHECKPOINT/'tokenizer_config.json').is_file():
+        return PreTrainedTokenizerFast.from_pretrained(str(CHECKPOINT), local_files_only=True)
+    return PreTrainedTokenizerFast(tokenizer_file=str(CHECKPOINT/'tokenizer.json'),
+                                  pad_token='<|pad|>', bos_token='<|bos|>', eos_token='<|eos|>',
+                                  additional_special_tokens=['[LC]', '[SEP]'])
+
 def load_model(adapter=None):
     import torch
-    from transformers import PreTrainedTokenizerFast
     check_environment(('peft',) if adapter is not None else ())
     if not torch.cuda.is_available() or not torch.cuda.is_bf16_supported():
         raise RuntimeError('이 실행 설정은 CUDA BF16 지원 GPU가 필요합니다.')
@@ -117,7 +124,7 @@ def load_model(adapter=None):
     if adapter is not None:
         from peft import PeftModel
         model=PeftModel.from_pretrained(model,str(adapter))
-    tokenizer=PreTrainedTokenizerFast.from_pretrained(str(CHECKPOINT),local_files_only=True)
+    tokenizer=load_tokenizer()
     if len(tokenizer)!=model.config.vocab_size: raise ValueError('토크나이저 크기 불일치')
     model.eval().requires_grad_(False)
     model.to('cuda')
@@ -416,7 +423,6 @@ def train_model(args):
     from peft import LoraConfig, get_peft_model
     from peft.utils.save_and_load import get_peft_model_state_dict, set_peft_model_state_dict
     from safetensors.torch import load_file
-    from transformers import PreTrainedTokenizerFast
     sys.path.insert(0, str(SOURCE))
     from progen.modeling_progen import ProGenForCausalLM
 
@@ -432,7 +438,7 @@ def train_model(args):
     if not torch.cuda.is_available() or not torch.cuda.is_bf16_supported():
         raise RuntimeError('CUDA BF16 required')
     manifest, datasets = load_verified_split(args.data, args.split)
-    tokenizer = PreTrainedTokenizerFast.from_pretrained(str(CHECKPOINT), local_files_only=True)
+    tokenizer = load_tokenizer()
     encoded = {name:[dict(id=r['id'], group_id=r['group_id'],
                          **encode_example(r, tokenizer)) for r in rows]
                for name, rows in datasets.items()}
@@ -451,7 +457,8 @@ def train_model(args):
                     deterministic_algorithms=True, tf32=False, gradient_checkpointing=False,
                     use_cache=False, cublas_workspace_config=os.environ['CUBLAS_WORKSPACE_CONFIG'],
                     epoch_shuffle='random.Random(train_seed + epoch), canonical sorted input IDs',
-                    fresh_from_original_MAGE=True, validation_is_not_test=True,
+                    fresh_from_original_MAGE=args.checkpoint is None, base_checkpoint=str(CHECKPOINT),
+                    base_label=args.base_label, validation_is_not_test=True,
                     command=[sys.executable, '-X', 'utf8', *sys.argv])
     write_json(output/'settings.json', settings)
     write_json(output/'split_manifest.json', manifest)
@@ -476,7 +483,7 @@ def train_model(args):
                       data_source=Path(__file__), progen_source=SOURCE/'progen/modeling_progen.py')
     write_json(output/'input_hashes.json', {k:sha256(p) for k,p in hash_files.items()})
 
-    print('Loading original MAGE and initializing fresh LoRA...', flush=True)
+    print(f'Loading {args.base_label} and initializing fresh LoRA...', flush=True)
     model, loading = ProGenForCausalLM.from_pretrained(str(CHECKPOINT), torch_dtype=torch.bfloat16,
                      low_cpu_mem_usage=True, local_files_only=True, output_loading_info=True)
     if any(loading.get(k) for k in ('missing_keys','unexpected_keys','mismatched_keys','error_msgs')):
@@ -649,6 +656,7 @@ def plot_results(args):
     result = read('result.json')
     if result['status'] != 'completed':
         raise ValueError('Training run is not complete')
+    base_label = result['settings'].get('base_label', 'Original MAGE')
     rows = pair_records(baseline['per_sequence'], adapted['per_sequence'])
     summary = summarize_pairs(rows)
     for saved, key in ((baseline, 'baseline'), (adapted, 'lora')):
@@ -691,7 +699,7 @@ def plot_results(args):
     ax.plot(epochs,[h['train_nll'] for h in history],'o-',color=grey,label='Online training NLL',markersize=4)
     ax.plot([0]+epochs,[summary['baseline_nll']]+[h['validation_nll'] for h in history],
             'o-',color=teal,label='Validation NLL',markersize=4)
-    ax.axhline(summary['baseline_nll'],color=blue,ls='--',lw=1.2,label='Original MAGE baseline')
+    ax.axhline(summary['baseline_nll'],color=blue,ls='--',lw=1.2,label=f'{base_label} baseline')
     ax.axvline(best,color=grey,ls=':',lw=1)
     ax.scatter([best],[summary['lora_nll']],s=95,facecolors='white',edgecolors=teal,lw=2,zorder=5)
     ax.annotate(f"Best: epoch {best}\nNLL {summary['lora_nll']:.4f}",
@@ -713,7 +721,7 @@ def plot_results(args):
         ax.scatter([0,1],[r['baseline_nll'],r['lora_nll']],color=[blue,teal],s=15,zorder=3)
     ax.scatter([0,1],[summary['baseline_nll'],summary['lora_nll']],marker='D',s=58,color='#1E2933',zorder=5,
                label='Token-weighted mean')
-    ax.set_xticks([0,1],['Original MAGE',f'LoRA epoch {best}'])
+    ax.set_xticks([0,1],[base_label,f'LoRA epoch {best}'])
     ax.set(title='B  Matched antibody pairs',ylabel='Per-pair NLL (nats/token)',xlabel='Model (each line = same VH/VL pair)')
     ax.set_xlim(-0.35,1.35)
     ax.legend(frameon=False,fontsize=8,loc='upper right')
@@ -1430,6 +1438,8 @@ def build_parser():
     parser.add_argument('--split',type=Path,default=DEFAULT_SPLIT)
     parser.add_argument('--run-dir',type=Path,default=DEFAULT_RUN)
     parser.add_argument('--adapter',type=Path,default=DEFAULT_ADAPTER)
+    parser.add_argument('--checkpoint',type=Path,help='Base model directory for training or evaluation')
+    parser.add_argument('--base-label',default='Original MAGE',help='Base model label in training plots')
     parser.add_argument('--antigen',help='미지정 시 CSV의 유일한 항원 서열')
     parser.add_argument('--seed','--train-seed',dest='seed',type=int,default=CONFIG['seed'])
     parser.add_argument('--split-seed',type=int,default=SPLIT_CONFIG['seed'])
@@ -1446,7 +1456,12 @@ def build_parser():
 
 
 def main():
+    global CHECKPOINT
     parser=build_parser();args=parser.parse_args()
+    if args.checkpoint is not None:
+        CHECKPOINT=args.checkpoint.resolve()
+        if args.base_label == 'Original MAGE':
+            args.base_label=CHECKPOINT.name
     if args.mode in ('generate-many','campaign') and not any(s.split('=')[0]=='--max-new-tokens' for s in sys.argv):
         args.max_new_tokens=250
     if args.epochs<1: parser.error('--epochs must be positive')
