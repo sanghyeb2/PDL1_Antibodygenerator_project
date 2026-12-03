@@ -1225,8 +1225,8 @@ def _analysis_worker(args):
         original_reference_available_counts={f:sum(bool(r.get(f)) for r in original) for f in ['VH_AA','VL_AA']+[f'{x}.{c}' for c in ('H','L') for x in REGIONS]},
         metrics='Full-chain/raw-region minimum Levenshtein and maximum 1-distance/max_length computed independently; figure F uses region distances to the SAME nearest full-chain reference (per VH/VL), lexicographic sequence tie break',
         selection_adaptations=['PD-L1 known106 replaces RBD SAbDab/CoV-AbDab','Exclude exact HCDR3 in original data AND LoRA train85','Deduplicate VH/VL pairs; no replacement for missing strata slots']))
-    plot_generation_analysis(output,all_rows,summary,diversity,seed=args.seed)
-    write_generation_report(output,summary)
+    plot_generation_analysis(output,all_rows,summary,diversity,seed=args.seed,base_label=args.base_label)
+    write_generation_report(output,summary,base_label=args.base_label)
     print(json.dumps(dict(status='analysis_complete',output=str(output),summary=summary),ensure_ascii=False),flush=True)
 
 
@@ -1263,9 +1263,9 @@ def write_selected_alignments(output,model,selected,known):
         fig.savefig(output/(model+'_선택후보_HCDR3정렬.png'),dpi=160,bbox_inches='tight');plt.close(fig)
 
 
-def write_generation_report(output,summary):
+def write_generation_report(output,summary,base_label='Original MAGE'):
     lines=['# PD-L1 생성 항체 분석 결과','',
-           '원본 MAGE와 학습된 LoRA를 같은 PD-L1 세포외 도메인으로 조건화했다. 시드와 생성 조건, 모델 해시는 모델별 generation_settings.json에 기록했다.',
+           f'{base_label}의 LoRA 적용 전(MAGE)과 적용 후(LoRA)에 같은 PD-L1 세포외 도메인을 입력했다. 시드와 생성 조건, 모델 해시는 모델별 generation_settings.json에 기록했다.',
            '','## 단계별 결과','']
     for model,s in summary.items():
         lines += [f"- {model}: 생성 {s['attempts']} → 기본검사 {s['basic_pass']} → ANARCI {s['annotation_pass']} → OASis ≥0.70 {s['oas70_pass']} → 고유 쌍 {s['unique_post_pairs']} → 추가 선별 {s['triage_pass_attempts']}회 / 최종 {s['selection']['selected']}쌍.",
@@ -1282,7 +1282,7 @@ def write_generation_report(output,summary):
     (output/'결과_읽는법.md').write_text('\n'.join(lines),encoding='utf-8')
 
 
-def plot_generation_analysis(output,rows,summary,diversity,seed=42):
+def plot_generation_analysis(output,rows,summary,diversity,seed=42,base_label='Original MAGE'):
     import numpy as np
     import matplotlib
     matplotlib.use('Agg')
@@ -1337,7 +1337,7 @@ def plot_generation_analysis(output,rows,summary,diversity,seed=42):
     ax.set_xticks(range(len(fields)),fields,rotation=90,fontsize=8);ax.set(ylabel='Nearest train85 edit distance (mean +/- SD)',title='F  Regionwise novelty');ax.legend()
     counts=' / '.join(f"{m}: {summary[m]['attempts']:,}" for m in models)
     postcounts=' / '.join(f'{m}: {len(populations[m])}' for m in models)
-    fig.suptitle(f'PD-L1 antibody generation: original MAGE vs LoRA\nAttempts {counts} | seed {seed}\nPanels C-F: post-OASis attempts ({postcounts})',fontsize=15)
+    fig.suptitle(f'PD-L1 antibody generation: {base_label} before vs after LoRA\nAttempts {counts} | seed {seed}\nPanels C-F: post-OASis attempts ({postcounts})',fontsize=15)
     fig.savefig(output/'생성항체_주요분석.png',dpi=220);fig.savefig(output/'생성항체_주요분석.svg');plt.close(fig)
     fig,axes=plt.subplots(2,2,figsize=(13,9),layout='constrained')
     max_cdr3=max([len(r['CDR3.'+c]) for p in populations.values() for r in p for c in ('H','L')]+[1])
@@ -1416,7 +1416,7 @@ def linux_analysis(args):
     command=['wsl','-d','Ubuntu-24.04','--exec',ANALYSIS_PYTHON,linux_path(__file__),
              '--mode','annotate-worker','--campaign-dir',linux_path(args.campaign_dir),
              '--data',linux_path(args.data),'--split',linux_path(args.split),'--oasis-db',linux_path(args.oasis_db),
-             '--seed',str(args.seed)]
+             '--seed',str(args.seed),'--base-label',args.base_label]
     if args.annotation_only: command.append('--annotation-only')
     if args.score_available: command.append('--score-available')
     command.extend(['--oasis-workers',str(args.oasis_workers)])
@@ -1439,6 +1439,7 @@ def build_parser():
     parser.add_argument('--run-dir',type=Path,default=DEFAULT_RUN)
     parser.add_argument('--adapter',type=Path,default=DEFAULT_ADAPTER)
     parser.add_argument('--checkpoint',type=Path,help='Base model directory for training or evaluation')
+    parser.add_argument('--without-adapter',action='store_true',help='Generate the baseline without a LoRA adapter')
     parser.add_argument('--base-label',default='Original MAGE',help='Base model label in training plots')
     parser.add_argument('--antigen',help='미지정 시 CSV의 유일한 항원 서열')
     parser.add_argument('--seed','--train-seed',dest='seed',type=int,default=CONFIG['seed'])
@@ -1475,18 +1476,21 @@ def main():
         linux_analysis(args)
     elif args.mode=='campaign':
         # 모델별 프로세스 수명으로 VRAM을 반환한다. 완료 배치는 자동 재사용한다.
-        for script,label in [(HERE/'MAGE.py','MAGE'),(Path(__file__),'LoRA')]:
+        baseline_script = HERE/'MAGE.py' if args.checkpoint is None else Path(__file__)
+        for script,label in [(baseline_script,'MAGE'),(Path(__file__),'LoRA')]:
             command=[str(PYTHON),'-X','utf8','-u',str(script),'--mode','generate-many',
                      '--count',str(args.count),'--batch-size',str(args.batch_size),'--seed',str(args.seed),
                      '--top-p',str(args.top_p),'--temperature',str(args.temperature),
                      '--max-new-tokens',str(args.max_new_tokens),'--output',str(args.campaign_dir/label),
                      '--data',str(args.data)]
             if label=='LoRA': command.extend(['--adapter',str(args.adapter)])
+            elif args.checkpoint is not None: command.append('--without-adapter')
+            if args.checkpoint is not None: command.extend(['--checkpoint',str(args.checkpoint.resolve())])
             if args.antigen: command.extend(['--antigen',args.antigen])
             subprocess.run(command,check=True)
         linux_analysis(args)
     elif args.mode=='generate-many':
-        generate_many(args,args.adapter)
+        generate_many(args,None if args.without_adapter else args.adapter)
     elif args.mode=='plot':
         plot_results(args)
     elif args.mode=='summary':

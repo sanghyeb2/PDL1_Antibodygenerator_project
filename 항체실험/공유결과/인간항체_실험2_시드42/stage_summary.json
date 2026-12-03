@@ -1,0 +1,96 @@
+{
+  "MAGE": {
+    "attempts": 1000,
+    "basic_pass": 0,
+    "annotation_pass": 0,
+    "oas70_pass": 0,
+    "unique_post_pairs": 0,
+    "duplicate_post_attempts": 0,
+    "basic_failure_reasons": {
+      "missing_termination": 975,
+      "invalid_lc_count": 27,
+      "nonstandard_or_missing_chain": 51,
+      "short_vl": 2
+    },
+    "triage_pass_attempts": 0,
+    "triage_unique_pairs": 0,
+    "selected_pairs": 0,
+    "triage_reasons": {
+      "preselection_not_passed": 1000
+    },
+    "annotation_failure_reasons": {},
+    "selection": {
+      "target": 20,
+      "selected": 0,
+      "shortage": 20,
+      "eligible_unique_pairs": 0,
+      "stratified_selected": 0,
+      "top_v_genes": [],
+      "low_n_quantile_rule": "int(n*p)-1; duplicate pair slots not filled"
+    },
+    "median_oasis_before_threshold": null,
+    "mean_HCDR3_identity_train85": null,
+    "post_exact_pairs_train85": 0,
+    "post_exact_HCDR3_train85": 0,
+    "post_VH_identity_train85_ge90": 0
+  },
+  "LoRA": {
+    "attempts": 1000,
+    "basic_pass": 847,
+    "annotation_pass": 847,
+    "oas70_pass": 568,
+    "unique_post_pairs": 568,
+    "duplicate_post_attempts": 0,
+    "basic_failure_reasons": {
+      "invalid_lc_count": 147,
+      "nonstandard_or_missing_chain": 147,
+      "missing_termination": 9,
+      "short_vl": 6
+    },
+    "triage_pass_attempts": 485,
+    "triage_unique_pairs": 485,
+    "selected_pairs": 20,
+    "triage_reasons": {
+      "VH_germline_identity_100": 80,
+      "preselection_not_passed": 432,
+      "exact_HCDR3_original": 2,
+      "VH_germline_identity_below_85": 1
+    },
+    "annotation_failure_reasons": {},
+    "selection": {
+      "target": 20,
+      "selected": 20,
+      "shortage": 0,
+      "eligible_unique_pairs": 485,
+      "stratified_selected": 10,
+      "top_v_genes": [
+        [
+          "IGHV1-69",
+          92
+        ],
+        [
+          "IGHV1-46",
+          55
+        ],
+        [
+          "IGHV4-31",
+          52
+        ],
+        [
+          "IGHV4-39",
+          46
+        ],
+        [
+          "IGHV3-23",
+          41
+        ]
+      ],
+      "low_n_quantile_rule": "int(n*p)-1; duplicate pair slots not filled"
+    },
+    "median_oasis_before_threshold": 0.7799436619718311,
+    "mean_HCDR3_identity_train85": 0.5292248600303355,
+    "post_exact_pairs_train85": 0,
+    "post_exact_HCDR3_train85": 0,
+    "post_VH_identity_train85_ge90": 59
+  }
+}
