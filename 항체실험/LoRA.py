@@ -1068,7 +1068,7 @@ def score_oasis_pair(task):
 
 
 def analysis_worker(args):
-    output=args.campaign_dir/'분석'
+    output=args.campaign_dir/('분석_FR4' if args.fr4_analysis else '분석')
     lock=acquire_generation_lock(output,filename='.analysis.lock')
     while lock is None:
         print(json.dumps(dict(phase='waiting_for_other_analysis',output=str(output))),flush=True)
@@ -1083,14 +1083,21 @@ def _analysis_worker(args):
     import io
     from collections import Counter
     os.environ['PATH']=str(Path(sys.executable).parent)+os.pathsep+os.environ['PATH']
-    output=args.campaign_dir/'분석';output.mkdir(parents=True,exist_ok=True)
+    original_output=args.campaign_dir/'분석'
+    output=args.campaign_dir/('분석_FR4' if args.fr4_analysis else '분석')
+    output.mkdir(parents=True,exist_ok=True)
     load_verified_split(args.data,args.split)
     with args.data.open(encoding='utf-8-sig',newline='') as f: known=list(csv.DictReader(f))
     with (args.split/'train.csv').open(encoding='utf-8-sig',newline='') as f: train=list(csv.DictReader(f))
     raw=[r for model in ('MAGE','LoRA') for r in campaign_records(args.campaign_dir/model)]
-    sequences=[r[c] for r in raw if not r['rejection_reasons'] for c in ('vh','vl')]
+    analysis_rows=raw
+    if args.fr4_analysis:
+        analysis_rows=[dict(r, original_rejection_reasons=r['rejection_reasons'],
+                            rejection_reasons=[reason for reason in r['rejection_reasons'] if reason!='missing_termination'])
+                       for r in raw]
+    sequences=[r[c] for r in analysis_rows if not r['rejection_reasons'] for c in ('vh','vl')]
     sequences += [r[c] for r in known for c in ('VH_AA','VL_AA')]
-    cache=output/'ANARCI_고유서열'
+    cache=original_output/'ANARCI_고유서열'
     annotation_settings=dict(scheme='imgt',cdr_definition='imgt',allowed_species=['human'],assign_germline=True,
                              versions={n:analysis_package_version(n) for n in ('abnumber','anarci')})
     annotation_manifest=output/'annotation_settings.json'
@@ -1098,7 +1105,17 @@ def _analysis_worker(args):
         raise ValueError('Annotation settings differ from cached annotations')
     write_json(annotation_manifest,annotation_settings)
     annotations=annotate_sequences(sequences,cache)
-    annotated=[paired_annotation(r,annotations) for r in raw]
+    annotated=[paired_annotation(r,annotations) for r in analysis_rows]
+    if args.fr4_analysis:
+        for row in annotated:
+            if not row['annotation_pass']:
+                continue
+            for chain, endpoint in [('vh',128),('vl',127)]:
+                annotation=annotations[row[chain]]
+                row[chain+'_extra_residues']=len(row[chain])-annotation['end']-1
+                if annotation['positions'][-1][0]<endpoint:
+                    row['annotation_reasons'].append(chain+':incomplete_FR4')
+            row['annotation_pass']=not row['annotation_reasons']
     known_annotated=[paired_annotation(dict(id=r['id'],vh=r['VH_AA'],vl=r['VL_AA']),annotations) for r in known]
     # 실패한 알려진 항체를 임의 영역으로 채우지 않는다.
     known_valid=[r for r in known_annotated if r['annotation_pass']]
@@ -1142,6 +1159,10 @@ def _analysis_worker(args):
     write_json(scoring_manifest,scoring_settings)
     scores_path=output/'oasis_pair_cache.json'
     scores=json.loads(scores_path.read_text(encoding='utf-8')) if scores_path.exists() else {}
+    if args.fr4_analysis:
+        for path in (original_output/'oasis_pair_cache.json',args.campaign_dir/'완전성_점검/fr4_oasis_cache.json'):
+            if path.is_file():
+                scores.update(json.loads(path.read_text(encoding='utf-8')))
     valid=[r for r in annotated if r['annotation_pass']]
     tasks={}
     for row in valid:
@@ -1218,6 +1239,7 @@ def _analysis_worker(args):
     write_json(output/'stage_summary.json',summary);write_json(output/'within_generated_diversity.json',diversity)
     packages={n:analysis_package_version(n) for n in ('abnumber','anarci','hmmer','biophi','numpy','pandas','SQLAlchemy','rapidfuzz','matplotlib')}
     write_json(output/'analysis_provenance.json',dict(seed=args.seed,python=sys.version,analysis_code_sha256=sha256(__file__),scheme='IMGT',allowed_species=['human'],
+        prefilter='EOS optional; IMGT VH >= 128 and VL >= 127; score numbered domains' if args.fr4_analysis else 'EOS required',
         min_fraction_subjects=.1,humanness_gate=.7,oasis_workers=args.oasis_workers,packages=packages,
         oasis_db=str(args.oasis_db),oasis_db_bytes=args.oasis_db.stat().st_size,
         original_data_sha256=sha256(ROOT/'MAGE_ab_generation/MAGE_annotated_training_data.zip'),
@@ -1225,8 +1247,8 @@ def _analysis_worker(args):
         original_reference_available_counts={f:sum(bool(r.get(f)) for r in original) for f in ['VH_AA','VL_AA']+[f'{x}.{c}' for c in ('H','L') for x in REGIONS]},
         metrics='Full-chain/raw-region minimum Levenshtein and maximum 1-distance/max_length computed independently; figure F uses region distances to the SAME nearest full-chain reference (per VH/VL), lexicographic sequence tie break',
         selection_adaptations=['PD-L1 known106 replaces RBD SAbDab/CoV-AbDab','Exclude exact HCDR3 in original data AND LoRA train85','Deduplicate VH/VL pairs; no replacement for missing strata slots']))
-    plot_generation_analysis(output,all_rows,summary,diversity,seed=args.seed,base_label=args.base_label)
-    write_generation_report(output,summary,base_label=args.base_label)
+    plot_generation_analysis(output,all_rows,summary,diversity,seed=args.seed,base_label=args.base_label,fr4_analysis=args.fr4_analysis)
+    write_generation_report(output,summary,base_label=args.base_label,fr4_analysis=args.fr4_analysis)
     print(json.dumps(dict(status='analysis_complete',output=str(output),summary=summary),ensure_ascii=False),flush=True)
 
 
@@ -1263,7 +1285,9 @@ def write_selected_alignments(output,model,selected,known):
         fig.savefig(output/(model+'_선택후보_HCDR3정렬.png'),dpi=160,bbox_inches='tight');plt.close(fig)
 
 
-def write_generation_report(output,summary,base_label='Original MAGE'):
+def write_generation_report(output,summary,base_label='Original MAGE',fr4_analysis=False):
+    basic_note = ('종료 토큰 유무와 별개로 정상 아미노산·단일 체인 경계·사슬 길이를 확인한다. IMGT에서 VH 128번·VL 127번까지 확인된 가변영역을 채점한다.'
+                  if fr4_analysis else '정상 아미노산·종료 토큰·한 번의 체인 경계·각 체인 길이를 확인한다.')
     lines=['# PD-L1 생성 항체 분석 결과','',
            f'{base_label}의 LoRA 적용 전(MAGE)과 적용 후(LoRA)에 같은 PD-L1 세포외 도메인을 입력했다. 시드와 생성 조건, 모델 해시는 모델별 generation_settings.json에 기록했다.',
            '','## 단계별 결과','']
@@ -1271,7 +1295,7 @@ def write_generation_report(output,summary,base_label='Original MAGE'):
         lines += [f"- {model}: 생성 {s['attempts']} → 기본검사 {s['basic_pass']} → ANARCI {s['annotation_pass']} → OASis ≥0.70 {s['oas70_pass']} → 고유 쌍 {s['unique_post_pairs']} → 추가 선별 {s['triage_pass_attempts']}회 / 최종 {s['selection']['selected']}쌍.",
                   f"  선별 전 OASis 중앙값: {s['median_oasis_before_threshold']}. 최종 20쌍 대비 부족: {s['selection']['shortage']}."]
     lines += ['', '## 그림을 읽는 방법','',
-              '- 주요 A: 생성 실패와 각 단계 탈락을 포함한 후보 수. 기본 검사는 정상 아미노산·종료 토큰·한 번의 체인 경계·각 체인 길이를 확인한다.',
+              '- 주요 A: 생성 실패와 각 단계 탈락을 포함한 후보 수. 기본 검사는 '+basic_note,
               '- 주요 B: OASis 기준을 적용하기 전, ANARCI 통과 집단의 paired percentile 분포. 선별 후 분포만 보여주는 편향을 피했다.',
               '- 주요 C/D/F: OASis 통과 집단과 LoRA 학습 85쌍 사이의 거리/유사도. 편집거리는 작을수록, identity는 클수록 학습 서열에 가깝다. F는 가장 가까운 전체 VH 또는 VL을 먼저 고른 뒤 같은 참조 서열의 각 영역과 비교한다. 오차막대는 집단 내 표준편차이며 반복 학습의 불확실성이 아니다.',
               '- 주요 E: 두 모델을 같은 VH/VL gene 축과 색상 범위로 비교. 값은 각 OASis 통과 집단에서의 비율이다.',
@@ -1282,7 +1306,7 @@ def write_generation_report(output,summary,base_label='Original MAGE'):
     (output/'결과_읽는법.md').write_text('\n'.join(lines),encoding='utf-8')
 
 
-def plot_generation_analysis(output,rows,summary,diversity,seed=42,base_label='Original MAGE'):
+def plot_generation_analysis(output,rows,summary,diversity,seed=42,base_label='Original MAGE',fr4_analysis=False):
     import numpy as np
     import matplotlib
     matplotlib.use('Agg')
@@ -1296,7 +1320,9 @@ def plot_generation_analysis(output,rows,summary,diversity,seed=42,base_label='O
     for i,(m,color) in enumerate(zip(models,colors)):
         bars=ax.bar(x+(i-.5)*.36,[summary[m][s] for s in stages],.36,label=m,color=color)
         ax.bar_label(bars,padding=2,fontsize=8)
-    ax.set_xticks(x,['Generated','Basic','IMGT','OASis >= .7','Unique pairs','Triage','Selected'],rotation=20,fontsize=8);ax.set_title('A  Candidate flow');ax.legend()
+    stage_labels=['Generated','Basic','IMGT','OASis >= .7','Unique pairs','Triage','Selected']
+    if fr4_analysis: stage_labels[1:3]=['Basic (EOS optional)','IMGT + FR4']
+    ax.set_xticks(x,stage_labels,rotation=20,fontsize=8);ax.set_title('A  Candidate flow');ax.legend()
     ax=axes[0,1]
     for m,color in zip(models,colors):
         values=[r['oasis_percentile'] for r in rows if r['model']==m and r.get('annotation_pass')]
@@ -1419,6 +1445,7 @@ def linux_analysis(args):
              '--seed',str(args.seed),'--base-label',args.base_label]
     if args.annotation_only: command.append('--annotation-only')
     if args.score_available: command.append('--score-available')
+    if args.fr4_analysis: command.append('--fr4-analysis')
     command.extend(['--oasis-workers',str(args.oasis_workers)])
     subprocess.run(command,check=True)
 
@@ -1431,6 +1458,7 @@ def build_parser():
     parser.add_argument('--batch-size',type=int,default=4)
     parser.add_argument('--annotation-only',action='store_true',help='OASis 점수 없이 ANARCI 주석만 캐시')
     parser.add_argument('--score-available',action='store_true',help='완료된 배치만 주석/OASis 캐시; 최종 선별·그림은 만들지 않음')
+    parser.add_argument('--fr4-analysis',action='store_true',help='EOS 대신 IMGT 가변영역 끝 번호로 완전성을 확인해 별도 분석')
     parser.add_argument('--oasis-workers',type=int,default=4)
     parser.add_argument('--campaign-dir',type=Path,default=HERE/'생성결과/PDL1_생성비교_20261111_시드42')
     parser.add_argument('--oasis-db',type=Path,default=HERE/'캐시/분석도구/OASis_9mers_v1.db')
