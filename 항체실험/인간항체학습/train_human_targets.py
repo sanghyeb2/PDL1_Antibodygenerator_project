@@ -34,13 +34,19 @@ tok.no_padding()
 tok.add_special_tokens(["[LC]", "[SEP]"])
 sep_id = tok.token_to_id("[SEP]")
 lc_id = tok.token_to_id("[LC]")
+# 종료 토큰 감독: 원본 MAGE는 VL 뒤를 <|pad|>로 채워 종료를 학습했으나
+# 1차 사전학습은 패딩도 EOS도 없어 멈추는 법을 배우지 못했다.
+# 생성 코드가 {pad, eos} 양쪽에서 멈추므로 EOS 1개를 감독한다.
+eos_id = tok.token_to_id("<|eos|>")
+if eos_id is None:
+    raise ValueError("토크나이저에 <|eos|>가 없습니다")
 
 def load_split(name):
     records = []
     with (SPLIT / f"{name}.csv").open(encoding="utf-8-sig", newline="") as f:
         for row in csv.DictReader(f):
             ag, vh, vl = (row[k].strip() for k in ("antigen_seq", "VH_AA", "VL_AA"))
-            ids = tok.encode(f"{ag}[SEP]{vh}[LC]{vl}").ids
+            ids = tok.encode(f"{ag}[SEP]{vh}[LC]{vl}").ids + [eos_id]
             sep = ids.index(sep_id)
             lc = ids.index(lc_id)
             if not (0 < sep < lc < len(ids) - 1 and len(ids) <= 1024):

@@ -1,0 +1,13 @@
+{
+  "original_MAGE": {
+    "token_weighted_nll": 0.6881116114908351,
+    "target_macro_nll": 0.712260770660364
+  },
+  "trained": {
+    "token_weighted_nll": 0.5445851417847294,
+    "target_macro_nll": 0.5482631578790272
+  },
+  "rows": 874,
+  "targets": 51,
+  "trained_wins": 46
+}

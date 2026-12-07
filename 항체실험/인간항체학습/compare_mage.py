@@ -16,7 +16,8 @@ project = root.parent / "PDL1_Antibodygenerator_project"
 sys.path.insert(0, str(project / "항체실험/외부코드/progen2"))
 from progen.modeling_progen import ProGenForCausalLM
 
-prior = root / "runs/human_targets_20261126_124050/test_eval_v468k91b"
+# 평가 디렉터리를 인자로 받는다(구 하드코딩 경로를 교체).
+prior = Path(sys.argv[1])
 checkpoint = project / "MAGE_ab_generation/model_epoch4"
 test = root / "data/split_seed42_z4y18d35/test.csv"
 
@@ -30,7 +31,8 @@ ref = {r["id"]: r for r in saved}
 if len(data) != 874 or len(ref) != len(saved) or len(ref) != 874 or set(ref) != {r["id"] for r in data}:
     raise ValueError("기존 평가와 테스트 행 ID가 일치하지 않습니다.")
 old = PreTrainedTokenizerFast.from_pretrained(str(checkpoint), local_files_only=True)
-trained = Tokenizer.from_file(str(prior.parent / "best_epoch_2/tokenizer.json"))
+# 최적 체크포인트는 best_checkpoint.txt에서 읽는다(epoch 번호 하드코딩 제거).
+trained = Tokenizer.from_file(str(Path((prior.parent / "best_checkpoint.txt").read_text().strip()) / "tokenizer.json"))
 model, info = ProGenForCausalLM.from_pretrained(str(checkpoint), local_files_only=True, output_loading_info=True)
 if any(info.get(k) for k in ("missing_keys","unexpected_keys","mismatched_keys","error_msgs")):
     raise ValueError(f"체크포인트 확인 필요: {info}")

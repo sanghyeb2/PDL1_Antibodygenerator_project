@@ -1,0 +1,4 @@
+split,model_or_stage,token_weighted_nll,target_macro_nll
+test,ProGen2-base,1.3247851650609255,1.3221111757332398
+test,Original MAGE,0.6881116114908351,0.712260770660364
+test,Human-target (selected),0.5445851417847294,0.5482631578790272

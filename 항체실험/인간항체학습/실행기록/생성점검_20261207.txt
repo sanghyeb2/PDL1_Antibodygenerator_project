@@ -1,0 +1,6 @@
+/home/yuntae/.conda/envs/pdl1-mage/lib/python3.11/site-packages/transformers/utils/generic.py:260: FutureWarning: `torch.utils._pytree._register_pytree_node` is deprecated. Please use `torch.utils._pytree.register_pytree_node` instead.
+  torch.utils._pytree._register_pytree_node(
+/home/yuntae/.conda/envs/pdl1-mage/lib/python3.11/site-packages/transformers/utils/generic.py:260: FutureWarning: `torch.utils._pytree._register_pytree_node` is deprecated. Please use `torch.utils._pytree.register_pytree_node` instead.
+  torch.utils._pytree._register_pytree_node(
+생성 40회 중 정상 종료: 39 (97.5%)
+종료까지 토큰 수: 최소 223 중앙 230 최대 239
