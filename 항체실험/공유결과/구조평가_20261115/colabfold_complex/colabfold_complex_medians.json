@@ -1,0 +1,17 @@
+{
+  "MAGE": {
+    "iptm": 0.43,
+    "vh_pdl1_bidirectional_mean_pae": 24.44430613830614,
+    "vl_pdl1_bidirectional_mean_pae": 24.584414863195825
+  },
+  "LoRA": {
+    "iptm": 0.47,
+    "vh_pdl1_bidirectional_mean_pae": 21.68802214678087,
+    "vl_pdl1_bidirectional_mean_pae": 21.141463564244503
+  },
+  "CTRL": {
+    "iptm": 0.5,
+    "vh_pdl1_bidirectional_mean_pae": 20.591147131951253,
+    "vl_pdl1_bidirectional_mean_pae": 20.523380215708485
+  }
+}

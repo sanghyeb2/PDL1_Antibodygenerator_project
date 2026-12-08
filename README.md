@@ -136,6 +136,22 @@ python 항체실험/LoRA.py --mode train
 
 ## 실험 3. 구조 예측과 도킹 최종 결과 — 2026-11-19 완료
 
+### ColabFold 항체–PD-L1 복합체 예측 · 2026-12-08 완료
+
+![ColabFold VH·VL·PD-L1 복합체의 ipTM 및 사슬 간 PAE](항체실험/공유결과/구조평가_20261115/colabfold_complex/colabfold_complex_summary.png)
+
+원본 MAGE 20쌍, LoRA 20쌍, 양성 대조군 2쌍에 대해 **VH·VL·PD-L1 세 사슬을 함께 입력**했다. ColabFold 1.6.3의 AlphaFold2-Multimer v3에서 후보당 모델 5개, recycle 3회, 시드 42로 실행했다. 각 점은 후보별 multimer 순위 1위 모델이고 검은 선은 그룹 중앙값이다.
+
+| 그룹 | ipTM | VH–PD-L1 평균 PAE (Å) | VL–PD-L1 평균 PAE (Å) |
+|---|---:|---:|---:|
+| 원본 MAGE (20쌍) | 0.43 | 24.44 | 24.58 |
+| LoRA (20쌍) | 0.47 | 21.69 | 21.14 |
+| 양성 대조군 (2쌍) | 0.50 | 20.59 | 20.52 |
+
+ipTM은 **세 사슬 전체**의 상대 배치 신뢰도를 요약한다. B와 C는 PAE 행렬에서 각각 VH–PD-L1, VL–PD-L1에 해당하는 두 방향의 사슬 간 잔기쌍을 평균한 값이다. 위 표에서는 LoRA군의 ipTM 중앙값이 높고 두 PAE 중앙값이 낮았으나, 그룹별 분포는 겹친다. 이 값은 예측 배치의 신뢰도를 나타내며 결합력 비교에는 실험 근거가 필요하다. [42건 결과표 CSV](항체실험/공유결과/구조평가_20261115/colabfold_complex/colabfold_complex_scores.csv) · [집계 코드](항체실험/공유결과/구조평가_20261115/colabfold_complex/plot_complex.py) · [벡터 그림 SVG](항체실험/공유결과/구조평가_20261115/colabfold_complex/colabfold_complex_summary.svg)
+
+### 개별 Fv 구조 예측과 HADDOCK 도킹
+
 ![ColabFold Fv 구조 예측 신뢰도 비교](항체실험/공유결과/구조평가_20261115/ColabFold_Fv_summary.png)
 
 **ColabFold 구조 예측 분포.** 원본 MAGE 20쌍, LoRA 20쌍, 양성 대조군 2쌍의 항체 Fv를 비교했다. 각 점은 항체 한 쌍이고, 검은 가로선은 그룹 중앙값이다. A는 VH·VL의 평균 pLDDT, B는 중쇄와 경쇄의 CDR 6개별 평균 pLDDT, C는 VH→VL과 VL→VH의 평균 PAE(Å)를 보여준다. pLDDT가 높을수록 해당 구간의 구조 예측 신뢰도가 높으며, PAE가 낮을수록 두 사슬의 상대 배치에 대한 예측 불확실성이 작다. [ColabFold 후보별 결과표 CSV](항체실험/공유결과/구조평가_20261115/ColabFold_Fv_results.csv)
