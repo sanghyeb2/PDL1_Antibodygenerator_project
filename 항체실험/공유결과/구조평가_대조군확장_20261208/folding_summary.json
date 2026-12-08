@@ -1,0 +1,364 @@
+{
+  "completed_Fv": 21,
+  "expected_Fv": 63,
+  "interpretation": "Fv fold confidence only; these metrics do not evaluate PD-L1 binding.",
+  "results": [
+    {
+      "id": "KNOWN_a855e9e3",
+      "group": "known_positive",
+      "VH_mean_pLDDT": 94.0735,
+      "VL_mean_pLDDT": 93.30336363636363,
+      "CDR_mean_pLDDT": {
+        "CDR1.H": 94.52250000000001,
+        "CDR2.H": 93.83500000000001,
+        "CDR3.H": 76.64384615384616,
+        "CDR1.L": 86.87444444444445,
+        "CDR2.L": 92.60333333333334,
+        "CDR3.L": 83.357
+      },
+      "pdb_sha256": "4d16a2b5646487f6f21862353d05dfe538009b0230cea7c8d7651f20c4ab0d15",
+      "H_to_L_mean_PAE_A": 4.560084848484848,
+      "L_to_H_mean_PAE_A": 4.621353787878787
+    },
+    {
+      "id": "KNOWN_0143eea0",
+      "group": "known_positive",
+      "VH_mean_pLDDT": 95.15674999999997,
+      "VL_mean_pLDDT": 94.32600000000004,
+      "CDR_mean_pLDDT": {
+        "CDR1.H": 95.76375,
+        "CDR2.H": 94.83,
+        "CDR3.H": 81.07076923076923,
+        "CDR1.L": 88.68777777777778,
+        "CDR2.L": 93.54,
+        "CDR3.L": 85.43199999999999
+      },
+      "pdb_sha256": "999188842295446a6d730047f3462142d949450b0f9c90ce519c173da2ff8b99",
+      "H_to_L_mean_PAE_A": 4.032822727272728,
+      "L_to_H_mean_PAE_A": 4.225294696969697
+    },
+    {
+      "id": "KNOWN_1b25a878",
+      "group": "known_positive",
+      "VH_mean_pLDDT": 95.79474137931034,
+      "VL_mean_pLDDT": 97.26811320754716,
+      "CDR_mean_pLDDT": {
+        "CDR1.H": 98.46875,
+        "CDR2.H": 98.34,
+        "CDR3.H": 95.371,
+        "CDR1.L": 96.326,
+        "CDR2.L": 97.49666666666667,
+        "CDR3.L": 94.64777777777778
+      },
+      "pdb_sha256": "eb3d99429e419abc93c0a808191b5239346215ad65e5b8acc3c4a877339c9ceb",
+      "H_to_L_mean_PAE_A": 3.918872804163956,
+      "L_to_H_mean_PAE_A": 3.2545478204294076
+    },
+    {
+      "id": "KNOWN_2684c67d",
+      "group": "known_positive",
+      "VH_mean_pLDDT": 95.15823529411766,
+      "VL_mean_pLDDT": 97.2172072072072,
+      "CDR_mean_pLDDT": {
+        "CDR1.H": 95.66375,
+        "CDR2.H": 96.08,
+        "CDR3.H": 85.625,
+        "CDR1.L": 93.96900000000001,
+        "CDR2.L": 96.60666666666667,
+        "CDR3.L": 95.66666666666667
+      },
+      "pdb_sha256": "77082cb17fde5edf2b211583c189001eb6116658b63cf220ba1a79a55fc58b53",
+      "H_to_L_mean_PAE_A": 4.084120675297146,
+      "L_to_H_mean_PAE_A": 3.2434279657809073
+    },
+    {
+      "id": "KNOWN_3e6e8549",
+      "group": "known_positive",
+      "VH_mean_pLDDT": 94.9520353982301,
+      "VL_mean_pLDDT": 97.18666666666668,
+      "CDR_mean_pLDDT": {
+        "CDR1.H": 92.23375,
+        "CDR2.H": 93.305,
+        "CDR3.H": 82.20833333333333,
+        "CDR1.L": 96.824,
+        "CDR2.L": 97.27,
+        "CDR3.L": 96.35333333333334
+      },
+      "pdb_sha256": "f7ea223bb79d18dd99acf79d3ba29397ddb0a5aef2d8e6ac0c7992c66b9d087c",
+      "H_to_L_mean_PAE_A": 4.326643546201068,
+      "L_to_H_mean_PAE_A": 3.3234361795423744
+    },
+    {
+      "id": "KNOWN_4677dfc8",
+      "group": "known_positive",
+      "VH_mean_pLDDT": 96.65008547008547,
+      "VL_mean_pLDDT": 96.47583333333331,
+      "CDR_mean_pLDDT": {
+        "CDR1.H": 95.7575,
+        "CDR2.H": 95.34714285714286,
+        "CDR3.H": 88.55727272727273,
+        "CDR1.L": 97.20833333333333,
+        "CDR2.L": 97.20666666666666,
+        "CDR3.L": 86.58699999999999
+      },
+      "pdb_sha256": "763fce765c005b6030f1477e7107dfe6a8d32eb2bc5ee6928ddf81234643f6f9",
+      "H_to_L_mean_PAE_A": 3.34914846470402,
+      "L_to_H_mean_PAE_A": 3.5274817980373534
+    },
+    {
+      "id": "KNOWN_524f6f97",
+      "group": "known_positive",
+      "VH_mean_pLDDT": 96.27,
+      "VL_mean_pLDDT": 97.27441441441441,
+      "CDR_mean_pLDDT": {
+        "CDR1.H": 96.35249999999999,
+        "CDR2.H": 96.11625000000001,
+        "CDR3.H": 86.36916666666667,
+        "CDR1.L": 94.34299999999999,
+        "CDR2.L": 96.62333333333333,
+        "CDR3.L": 95.68666666666667
+      },
+      "pdb_sha256": "5666751d3b04b12748c323dfd9a41e023d439a3fa51885917016cf0ee18db360",
+      "H_to_L_mean_PAE_A": 3.600735104852752,
+      "L_to_H_mean_PAE_A": 3.2266507684154746
+    },
+    {
+      "id": "KNOWN_6ddbf7ae",
+      "group": "known_positive",
+      "VH_mean_pLDDT": 95.9909243697479,
+      "VL_mean_pLDDT": 97.38099099099098,
+      "CDR_mean_pLDDT": {
+        "CDR1.H": 95.3125,
+        "CDR2.H": 95.41375,
+        "CDR3.H": 84.8775,
+        "CDR1.L": 94.568,
+        "CDR2.L": 96.45666666666666,
+        "CDR3.L": 95.68111111111112
+      },
+      "pdb_sha256": "7c4be6887cc1f20e394b0b4f2bbe1a43160bb0b146454671d47b2e65ae454807",
+      "H_to_L_mean_PAE_A": 3.6857945340298284,
+      "L_to_H_mean_PAE_A": 3.0797320009084714
+    },
+    {
+      "id": "KNOWN_6e158af1",
+      "group": "known_positive",
+      "VH_mean_pLDDT": 96.00692307692307,
+      "VL_mean_pLDDT": 96.18641509433962,
+      "CDR_mean_pLDDT": {
+        "CDR1.H": 95.50874999999999,
+        "CDR2.H": 96.905,
+        "CDR3.H": 83.49600000000001,
+        "CDR1.L": 95.66833333333334,
+        "CDR2.L": 96.20666666666666,
+        "CDR3.L": 89.35374999999999
+      },
+      "pdb_sha256": "d9097a0b0c888fd858703e081a459e33535c8aab0c74b46945463ba357890127",
+      "H_to_L_mean_PAE_A": 3.8182527011772294,
+      "L_to_H_mean_PAE_A": 3.777312530237059
+    },
+    {
+      "id": "KNOWN_71550cdf",
+      "group": "known_positive",
+      "VH_mean_pLDDT": 94.95669565217392,
+      "VL_mean_pLDDT": 96.69837837837838,
+      "CDR_mean_pLDDT": {
+        "CDR1.H": 93.9225,
+        "CDR2.H": 96.72749999999999,
+        "CDR3.H": 70.4225,
+        "CDR1.L": 95.695,
+        "CDR2.L": 95.02333333333333,
+        "CDR3.L": 94.81222222222222
+      },
+      "pdb_sha256": "7491982fd8260e61f76511b5626d0bf4ca744a6429d2b79bcffd03814f01d533",
+      "H_to_L_mean_PAE_A": 4.089842538190364,
+      "L_to_H_mean_PAE_A": 3.337279279279279
+    },
+    {
+      "id": "KNOWN_763f1393",
+      "group": "known_positive",
+      "VH_mean_pLDDT": 95.42117647058824,
+      "VL_mean_pLDDT": 96.8120720720721,
+      "CDR_mean_pLDDT": {
+        "CDR1.H": 95.95125,
+        "CDR2.H": 95.8825,
+        "CDR3.H": 86.96416666666666,
+        "CDR1.L": 93.91299999999998,
+        "CDR2.L": 96.16666666666667,
+        "CDR3.L": 94.94444444444444
+      },
+      "pdb_sha256": "30364555f82796e0784c343404af0b3cefac0b7c28adb5dd5616b5b2471bc3e1",
+      "H_to_L_mean_PAE_A": 4.108216367628133,
+      "L_to_H_mean_PAE_A": 3.3614838367779547
+    },
+    {
+      "id": "KNOWN_79c0f356",
+      "group": "known_positive",
+      "VH_mean_pLDDT": 95.56871794871796,
+      "VL_mean_pLDDT": 95.94820754716982,
+      "CDR_mean_pLDDT": {
+        "CDR1.H": 94.79625,
+        "CDR2.H": 96.6325,
+        "CDR3.H": 81.73799999999999,
+        "CDR1.L": 96.51833333333333,
+        "CDR2.L": 96.62333333333333,
+        "CDR3.L": 90.58
+      },
+      "pdb_sha256": "2dc39dfd53c30e510a369c48f34af335b79f902756a502a3f2861d569e1de1bf",
+      "H_to_L_mean_PAE_A": 3.9944654088050315,
+      "L_to_H_mean_PAE_A": 3.828808256732785
+    },
+    {
+      "id": "KNOWN_959e39ec",
+      "group": "known_positive",
+      "VH_mean_pLDDT": 94.88896551724137,
+      "VL_mean_pLDDT": 97.53999999999999,
+      "CDR_mean_pLDDT": {
+        "CDR1.H": 97.555,
+        "CDR2.H": 97.50714285714285,
+        "CDR3.H": 90.31800000000001,
+        "CDR1.L": 98.13499999999999,
+        "CDR2.L": 97.70666666666666,
+        "CDR3.L": 95.88777777777779
+      },
+      "pdb_sha256": "8526090a2361831e0712e6bc794b8ac1bfbf0aa586587ad00fef15ba9ae44116",
+      "H_to_L_mean_PAE_A": 4.338030937802127,
+      "L_to_H_mean_PAE_A": 3.0605188527231713
+    },
+    {
+      "id": "KNOWN_a2d67781",
+      "group": "known_positive",
+      "VH_mean_pLDDT": 95.74086206896551,
+      "VL_mean_pLDDT": 97.82495327102804,
+      "CDR_mean_pLDDT": {
+        "CDR1.H": 97.63374999999999,
+        "CDR2.H": 96.31285714285715,
+        "CDR3.H": 93.649,
+        "CDR1.L": 98.45833333333333,
+        "CDR2.L": 98.23,
+        "CDR3.L": 96.42333333333335
+      },
+      "pdb_sha256": "50d8d3293b10471f4b3f1dccbf177a81afd06bd57fe02d4c2cc6a1faac958578",
+      "H_to_L_mean_PAE_A": 4.051289075088625,
+      "L_to_H_mean_PAE_A": 2.949148404769578
+    },
+    {
+      "id": "KNOWN_ab9d18b8",
+      "group": "known_positive",
+      "VH_mean_pLDDT": 94.42083333333333,
+      "VL_mean_pLDDT": 97.35523364485981,
+      "CDR_mean_pLDDT": {
+        "CDR1.H": 95.89750000000001,
+        "CDR2.H": 96.21875,
+        "CDR3.H": 84.91384615384615,
+        "CDR1.L": 97.77166666666666,
+        "CDR2.L": 97.41666666666667,
+        "CDR3.L": 95.43777777777778
+      },
+      "pdb_sha256": "b4f05737c3a11ffbeb5a8f0bbe9546ba8f4c1c53671e99ee2d1a2f6d96f0aaeb",
+      "H_to_L_mean_PAE_A": 4.310883177570093,
+      "L_to_H_mean_PAE_A": 3.2450132398753895
+    },
+    {
+      "id": "KNOWN_b9f97516",
+      "group": "known_positive",
+      "VH_mean_pLDDT": 94.74669565217393,
+      "VL_mean_pLDDT": 96.6710810810811,
+      "CDR_mean_pLDDT": {
+        "CDR1.H": 93.63125,
+        "CDR2.H": 96.91499999999999,
+        "CDR3.H": 69.88875,
+        "CDR1.L": 95.44200000000001,
+        "CDR2.L": 94.64333333333333,
+        "CDR3.L": 95.17444444444443
+      },
+      "pdb_sha256": "000fcf722c3f6c458cfef0599f12f154fcc0671b09b54a644cc8d5fecf0daecf",
+      "H_to_L_mean_PAE_A": 4.124345475910693,
+      "L_to_H_mean_PAE_A": 3.294372111241677
+    },
+    {
+      "id": "KNOWN_c526b11b",
+      "group": "known_positive",
+      "VH_mean_pLDDT": 96.11294117647057,
+      "VL_mean_pLDDT": 97.29954954954955,
+      "CDR_mean_pLDDT": {
+        "CDR1.H": 96.13374999999999,
+        "CDR2.H": 95.83625,
+        "CDR3.H": 86.365,
+        "CDR1.L": 94.31299999999999,
+        "CDR2.L": 96.62666666666667,
+        "CDR3.L": 95.2311111111111
+      },
+      "pdb_sha256": "1d1ab0209c8b97880c3647fb89deab6a7f355938885c6272f8cf95a588a7dae7",
+      "H_to_L_mean_PAE_A": 3.6654621848739493,
+      "L_to_H_mean_PAE_A": 3.169834203951851
+    },
+    {
+      "id": "KNOWN_c571068d",
+      "group": "known_positive",
+      "VH_mean_pLDDT": 95.68840336134457,
+      "VL_mean_pLDDT": 97.30351351351351,
+      "CDR_mean_pLDDT": {
+        "CDR1.H": 96.90625,
+        "CDR2.H": 97.0925,
+        "CDR3.H": 91.01666666666667,
+        "CDR1.L": 93.83099999999999,
+        "CDR2.L": 97.19,
+        "CDR3.L": 96.28333333333333
+      },
+      "pdb_sha256": "da1fb924ee23d3d23ac81d6496fed5b8878734b1c5aaa5215799e35062ee9480",
+      "H_to_L_mean_PAE_A": 4.0768642592172,
+      "L_to_H_mean_PAE_A": 3.192012264365206
+    },
+    {
+      "id": "KNOWN_cdddfbaf",
+      "group": "known_positive",
+      "VH_mean_pLDDT": 97.3487394957983,
+      "VL_mean_pLDDT": 97.57009009009009,
+      "CDR_mean_pLDDT": {
+        "CDR1.H": 97.35875,
+        "CDR2.H": 96.72749999999999,
+        "CDR3.H": 92.48833333333333,
+        "CDR1.L": 94.657,
+        "CDR2.L": 97.29333333333334,
+        "CDR3.L": 96.96555555555557
+      },
+      "pdb_sha256": "193f1491db6981eb1f057b8ccfbb7d4b5d4a2138461bb1aa69d14999a7976b80",
+      "H_to_L_mean_PAE_A": 3.2650011355893707,
+      "L_to_H_mean_PAE_A": 3.171243848890908
+    },
+    {
+      "id": "KNOWN_e02fab3f",
+      "group": "known_positive",
+      "VH_mean_pLDDT": 95.8428813559322,
+      "VL_mean_pLDDT": 96.41990740740741,
+      "CDR_mean_pLDDT": {
+        "CDR1.H": 94.77375,
+        "CDR2.H": 96.13125,
+        "CDR3.H": 86.72090909090907,
+        "CDR1.L": 94.855,
+        "CDR2.L": 96.85666666666667,
+        "CDR3.L": 90.86699999999999
+      },
+      "pdb_sha256": "f9c15546dde636e8dc58f936f8f5f96c0b5d99a0c272d854946fa544032cd632",
+      "H_to_L_mean_PAE_A": 3.8308309792843684,
+      "L_to_H_mean_PAE_A": 3.624425612052731
+    },
+    {
+      "id": "KNOWN_f92a3b6d",
+      "group": "known_positive",
+      "VH_mean_pLDDT": 94.50102564102563,
+      "VL_mean_pLDDT": 95.8648113207547,
+      "CDR_mean_pLDDT": {
+        "CDR1.H": 92.48375,
+        "CDR2.H": 94.28875,
+        "CDR3.H": 78.453,
+        "CDR1.L": 96.58166666666666,
+        "CDR2.L": 96.29333333333334,
+        "CDR3.L": 90.2025
+      },
+      "pdb_sha256": "0720986375a5be87bc452fc3dcdc03221ef89226b18aef2452f189433ae053be",
+      "H_to_L_mean_PAE_A": 4.290592646347364,
+      "L_to_H_mean_PAE_A": 3.878825189485567
+    }
+  ]
+}

@@ -93,6 +93,31 @@ def prepare():
                            'regions': domains['H']['regions'] | domains['L']['regions'],
                            'reference_pdb': pdb_id, 'reference_domains': domains})
         hashes[f'references/{pdb_id}.cif'] = digest(cif)
+    # 실측 양성 대조군: LoRA 학습에서 제외된 검증 21쌍.
+    # CTRL_* 2쌍은 승인 약물이지만 LoRA 학습 85쌍에 들어 있어 LoRA 비교의 기준으로 쓸 수 없다.
+    # 검증 21쌍은 결합이 확인된 실측 양성이면서 LoRA가 학습하지 않았으므로 대조군 조건을 만족한다.
+    # 실험 복합체 구조가 없으므로 DockQ·접촉면 recall은 계산하지 않는다(group을 control과 분리하는 이유).
+    known_path = HERE / '학습결과' / '데이터분할_시드42' / 'validation.csv'
+    hashes[str(known_path.relative_to(HERE))] = digest(known_path)
+    with known_path.open(encoding='utf-8-sig', newline='') as stream:
+        known_rows = list(csv.DictReader(stream))
+    assert len(known_rows) == 21, len(known_rows)
+    seen_known = set()
+    for row in known_rows:
+        vh, vl = row['VH_AA'].strip(), row['VL_AA'].strip()
+        regions = {}
+        for sequence, kind in ((vh, 'H'), (vl, 'L')):
+            chain = Chain(sequence, scheme='imgt')
+            regions |= {f'CDR{i}.{kind}': getattr(chain, f'cdr{i}_seq') for i in (1, 2, 3)}
+            regions |= {f'FWR{i}.{kind}': getattr(chain, f'fr{i}_seq') for i in (1, 2, 3, 4)}
+        identifier = f"KNOWN_{row['id'].split(':')[-1][:8]}"
+        if identifier in seen_known:
+            raise ValueError(f'Duplicate known-positive identifier: {identifier}')
+        seen_known.add(identifier)
+        candidates.append({'id': identifier, 'group': 'known_positive',
+                           'VH_AA': vh, 'VL_AA': vl, 'regions': regions,
+                           'source_id': row['id'], 'source_database': row.get('source_database', ''),
+                           'binding_evidence_url': row.get('binding_evidence_url', '')})
     antigen_settings = SOURCE / 'LoRA' / 'generation_settings.json'
     antigen = read_json(antigen_settings)['antigen']
     assert len(antigen) == 220
@@ -1734,12 +1759,77 @@ def analyze(profile):
     print(f'Analyzed {len(summary)}/{len(expected_rows)}; pending/unclustered {len(excluded)}; profile={profile}', flush=True)
 
 
+def merge_report(prior, profile='main'):
+    """기존 all_results.json과 이번에 분석한 후보를 합쳐 표와 그림을 다시 만든다.
+
+    기존 계산은 다시 돌리지 않고 결과만 합친다. 합치기 전에 같은 프로파일·같은
+    분석 버전인지, 후보가 겹치지 않는지, manifest의 그룹 표기와 어긋나지 않는지
+    검사하고 하나라도 맞지 않으면 멈춘다.
+    """
+    prior_path = Path(prior)
+    prior_rows = read_json(prior_path)['results']
+    local_path = OUTPUT / 'analysis' / profile / 'all_results.json'
+    local = read_json(local_path)
+    local_rows = local['results']
+    manifest = {r['id']: r for r in read_json(OUTPUT / 'manifest.json')['candidates']}
+
+    overlap = {r['id'] for r in prior_rows} & {r['id'] for r in local_rows}
+    if overlap:
+        raise ValueError(f'기존 결과와 중복된 후보: {sorted(overlap)}')
+    for row in prior_rows + local_rows:
+        if row['profile'] != profile:
+            raise ValueError(f"프로파일이 다르다: {row['id']} = {row['profile']}")
+        if row['id'] not in manifest:
+            raise ValueError(f"manifest에 없는 후보: {row['id']}")
+        if manifest[row['id']]['group'] != row['group']:
+            raise ValueError(f"그룹 표기가 어긋난다: {row['id']}")
+    versions = {r['analysis_signature']['version'] for r in prior_rows + local_rows}
+    if len(versions) != 1:
+        raise ValueError(f'분석 버전이 섞여 있다: {sorted(versions)}')
+    budgets = {r['refined_pose_count'] for r in prior_rows + local_rows}
+    if len(budgets) != 1:
+        raise ValueError(f'정제 예산이 다르다: {sorted(budgets)}')
+
+    combined = prior_rows + local_rows
+    merged_ids = {r['id'] for r in combined}
+    destination = OUTPUT / 'analysis' / f'{profile}_merged'
+    destination.mkdir(parents=True, exist_ok=True)
+    # 대표 포즈는 그림 패널에만 쓰인다. 지표는 위 결과에서 그대로 가져온다.
+    for rows, source_root in ((prior_rows, prior_path.parent), (local_rows, local_path.parent)):
+        for row in rows:
+            source = source_root / row['id']
+            target = destination / row['id']
+            target.mkdir(exist_ok=True)
+            for pose in sorted(source.glob('pose_*.pdb')):
+                shutil.copy2(pose, target / pose.name)
+    excluded = [e for e in local['excluded'] if e['id'] not in merged_ids]
+
+    write_json(destination / 'all_results.json',
+               {'results': combined, 'excluded': excluded,
+                'expected_candidates': len(manifest),
+                'sources': {'prior': str(prior_path), 'prior_count': len(prior_rows),
+                            'local': str(local_path), 'local_count': len(local_rows)},
+                'interpretation': 'Computational pose-based estimates; no experimental affinity claim.'})
+    fields = ['id', 'group', 'cluster_top4_score_mean', 'cluster_top4_score_sd',
+              'prodigy_top4_deltaG_mean', 'pilot_only']
+    with (destination / 'candidate_summary.csv').open('w', encoding='utf-8-sig', newline='') as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows({k: r[k] for k in fields} for r in combined)
+    plot_results(combined, destination, profile, excluded)
+    shortlist(combined, destination)
+    plot_poses(combined, destination, profile)
+    counts = {g: len([r for r in combined if r['group'] == g])
+              for g in ('MAGE', 'LoRA', 'known_positive', 'control')}
+    print(f'Merged {len(combined)} candidates {counts}; pending/unclustered {len(excluded)}', flush=True)
+
+
 def plot_results(rows, destination, profile, excluded):
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
     import numpy as np
-    colors = {'MAGE': '#64748b', 'LoRA': '#0f8575', 'control': '#db8c24'}
+    colors = {'MAGE': '#64748b', 'LoRA': '#0f8575', 'known_positive': '#3f6fb5', 'control': '#db8c24'}
     fig, axes = plt.subplots(1, 3, figsize=(15, 4.6), constrained_layout=True)
     rng = np.random.default_rng(42)
     for axis, key, title, label in [(axes[0], 'cluster_top4_score_mean', 'Top-cluster docking score', 'HADDOCK score (a.u.; lower is better)'),
@@ -1750,8 +1840,10 @@ def plot_results(rows, destination, profile, excluded):
                 axis.scatter(index + rng.uniform(-0.12, 0.12, len(values)), values,
                              color=colors[group], edgecolor='white', s=38, zorder=3)
                 axis.plot([index - .2, index + .2], [np.median(values)] * 2, color='black', lw=2)
-        axis.set(xticks=range(3), xticklabels=list(colors), title=title, ylabel=label)
-        axis.set_xlim(-.5, 2.5)
+        counts = {g: len([r for r in rows if r['group'] == g]) for g in colors}
+        axis.set(xticks=range(len(colors)),
+                 xticklabels=[f'{g}\n(n={counts[g]})' for g in colors], title=title, ylabel=label)
+        axis.set_xlim(-.5, len(colors) - .5)
         axis.grid(axis='y', alpha=.18)
     for group, color in colors.items():
         group_rows = [r for r in rows if r['group'] == group]
@@ -1775,7 +1867,7 @@ def plot_results(rows, destination, profile, excluded):
 def shortlist(rows, destination):
     """Descriptive ranking; flags remain visible and no experimental affinity is inferred."""
     ranked = []
-    for group in ('MAGE', 'LoRA', 'control'):
+    for group in ('MAGE', 'LoRA', 'known_positive', 'control'):
         selected = sorted([r for r in rows if r['group'] == group], key=lambda r:r['cluster_top4_score_mean'])
         for rank, row in enumerate(selected, 1):
             poses = row['poses']
@@ -1810,7 +1902,7 @@ def plot_poses(rows, destination, profile):
     from Bio.PDB import PDBParser
     from Bio.SVDSuperimposer import SVDSuperimposer
     selected = []
-    for group in ('MAGE', 'LoRA', 'control'):
+    for group in ('MAGE', 'LoRA', 'known_positive', 'control'):
         selected.extend(sorted([r for r in rows if r['group'] == group],
                                key=lambda r:r['cluster_top4_score_mean'])[:2])
     if not selected:
@@ -1896,7 +1988,12 @@ def run_main(sampling, refine):
     controls = [r['id'] for r in manifest['candidates'] if r['group'] == 'control']
     mage = [r['id'] for r in manifest['candidates'] if r['group'] == 'MAGE']
     lora = [r['id'] for r in manifest['candidates'] if r['group'] == 'LoRA']
-    order = controls + [x for pair in zip(mage, lora) for x in pair]
+    known = [r['id'] for r in manifest['candidates'] if r['group'] == 'known_positive']
+    # 대조군을 먼저 돌려 조건을 확인한 뒤 세 집단을 번갈아 배치한다.
+    # zip은 가장 짧은 목록에서 끝나므로 남는 항목을 뒤에 이어 붙인다.
+    interleaved = [x for triple in zip(mage, lora, known) for x in triple]
+    rest = [x for x in mage + lora + known if x not in set(interleaved)]
+    order = controls + interleaved + rest
     missing = [x for x in ['PDL1_ECD'] + order if not (OUTPUT / 'folding' / x / 'completed.json').exists()]
     if missing:
         raise RuntimeError(f'Collect completed Colab structures before docking: {missing}')
@@ -1954,9 +2051,10 @@ def folding_summary():
             result['H_to_L_mean_PAE_A'] = float(np.mean(pae[:heavy, heavy:]))
             result['L_to_H_mean_PAE_A'] = float(np.mean(pae[heavy:, :heavy]))
         results.append(result)
-    write_json(OUTPUT / 'folding_summary.json', {'completed_Fv': len(results), 'expected_Fv': 42,
+    expected = len(manifest['candidates'])
+    write_json(OUTPUT / 'folding_summary.json', {'completed_Fv': len(results), 'expected_Fv': expected,
                'interpretation': 'Fv fold confidence only; these metrics do not evaluate PD-L1 binding.', 'results': results})
-    print(f'Fv confidence: {len(results)}/42', flush=True)
+    print(f'Fv confidence: {len(results)}/{expected}', flush=True)
 
 
 def make_colab():
@@ -2069,13 +2167,14 @@ files.download(archive)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode', choices=['prepare', 'fold', 'fold-batch', 'dock', 'analyze', 'status', 'fold-summary', 'reference-controls', 'validate-controls', 'audit-controls', 'prepare-controlled-controls', 'make-colab', 'import-colab', 'run-main', 'resume-main', 'resume-rigidbody-worker', 'resume-flexref', 'resume-flexref-worker'])
+    parser.add_argument('mode', choices=['prepare', 'fold', 'fold-batch', 'dock', 'analyze', 'merge-report', 'status', 'fold-summary', 'reference-controls', 'validate-controls', 'audit-controls', 'prepare-controlled-controls', 'make-colab', 'import-colab', 'run-main', 'resume-main', 'resume-rigidbody-worker', 'resume-flexref', 'resume-flexref-worker'])
     parser.add_argument('--limit', type=int)
     parser.add_argument('--ids', nargs='+')
     parser.add_argument('--profile', default='pilot')
     parser.add_argument('--sampling', type=int, default=64)
     parser.add_argument('--refine', type=int, default=8)
     parser.add_argument('--native-reference', action='store_true')
+    parser.add_argument('--prior', type=Path, help='merge-report가 합칠 기존 all_results.json')
     parser.add_argument('--archive', type=Path)
     args = parser.parse_args()
     if args.mode == 'prepare':
@@ -2088,6 +2187,10 @@ def main():
         dock(args.limit, args.ids, args.profile, args.sampling, args.refine, args.native_reference)
     elif args.mode == 'analyze':
         analyze(args.profile)
+    elif args.mode == 'merge-report':
+        if not args.prior:
+            raise SystemExit('merge-report는 --prior로 기존 all_results.json을 받아야 합니다')
+        merge_report(args.prior, args.profile)
     elif args.mode == 'fold-summary':
         folding_summary()
     elif args.mode == 'reference-controls':
