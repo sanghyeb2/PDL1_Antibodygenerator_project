@@ -1,0 +1,9 @@
+{
+  "status": "generated",
+  "model": "MAGE",
+  "total": 1000,
+  "basic_pass": 962,
+  "unique_pairs": 962,
+  "elapsed_seconds": 787.7581438489724,
+  "peak_allocated_gib": 2.456178665161133
+}

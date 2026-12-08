@@ -1,0 +1,24 @@
+{
+  "pairs": 21,
+  "groups": 7,
+  "tokens": 4803,
+  "baseline_nll": 0.5820578583672273,
+  "lora_nll": 0.5618430873688971,
+  "baseline_perplexity": 1.7897176292152719,
+  "lora_perplexity": 1.7539021179880163,
+  "improved_pairs": 20,
+  "worsened_pairs": 1,
+  "unchanged_pairs": 0,
+  "delta_nll": -0.020214770998330245,
+  "nll_reduction_percent": 3.4729830905532593,
+  "best_epoch": 2,
+  "train_seed": 42,
+  "matplotlib_version": "3.9.2",
+  "source_files": [
+    "baseline_validation.json",
+    "best_validation_per_sequence.json",
+    "history.csv",
+    "result.json"
+  ],
+  "interpretation": "Descriptive paired validation comparison; checkpoint selected on same validation set; no independent test, p-value or binding claim"
+}

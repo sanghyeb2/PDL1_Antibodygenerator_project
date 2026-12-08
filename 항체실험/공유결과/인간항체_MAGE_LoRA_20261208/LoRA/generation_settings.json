@@ -1,0 +1,19 @@
+{
+  "model": "LoRA",
+  "count": 1000,
+  "batch_size": 4,
+  "seed": 42,
+  "batch_seed_rule": "seed + zero-based batch start index",
+  "top_p": 0.9,
+  "temperature": 1.0,
+  "max_new_tokens": 250,
+  "antigen": "FTVTVPKDLYVVEYGSNMTIECKFPVEKQLDLAALIVYWEMEDKNIIQFVHGEEDLKVQHSSYRQRARLLKDQLSLGNAALQITDVKLQDAGVYRCMISYGGADYKRITVKVNAPYNKINQRILVVDPVTSEHELTCQAEGYPKAEVIWTSSDHQVLSGKTTTTNSKREEKLFNVTSTLRINTTTNEIFYCTFRRLDPEENHTAELVIPELPLAHPPNER",
+  "dtype": "bfloat16",
+  "use_cache": true,
+  "cache_api": "past_key_values mapped to ProGen past",
+  "data_sha256": "2ccd119cac70372e59ecf9710e9be0ed4b91f187cde2322b83a570079b60abe4",
+  "checkpoint_sha256": "8da465893b41f836913f984f30853c868f9e0230e7c9765afe256d67dabb8d61",
+  "progen_source_sha256": "34fc2e84dae2d8558c0acc3bcbb0bcc7a7420cce885de6ddb780e3e57ecb5e10",
+  "tokenizer_sha256": "73540d89516f4c65b3374153929180e84bd5c5cb1cd73ea1bbe70720d61f48ea",
+  "adapter_sha256": "10f4b3c3414f87390ec88d99ce07b80a2aa75735490fc3aa9b4a12d810e4a0c1"
+}

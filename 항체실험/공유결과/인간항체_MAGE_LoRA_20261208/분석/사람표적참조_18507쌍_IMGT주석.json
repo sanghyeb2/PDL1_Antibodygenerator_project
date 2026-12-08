@@ -1,0 +1,37 @@
+{
+  "source_csv": "/home/yuntae/genAI/PDL1_Antibodygenerator_project/datasets/2안_사람단백질_18507쌍_MAGE_2번쨰_실험용.csv",
+  "source_csv_sha256": "b34a0f7be329fab1033f4afcbc2938028302873a6d4b00bf4d643d1e677fa82f",
+  "rows": 18507,
+  "unique_chains": 22200,
+  "annotation_failures": {
+    "H": 50,
+    "L": 50
+  },
+  "available_counts": {
+    "VH_AA": 18507,
+    "VL_AA": 18507,
+    "FWR1.H": 18457,
+    "CDR1.H": 18457,
+    "FWR2.H": 18457,
+    "CDR2.H": 18457,
+    "FWR3.H": 18457,
+    "CDR3.H": 18457,
+    "FWR4.H": 18457,
+    "FWR1.L": 18457,
+    "CDR1.L": 18457,
+    "FWR2.L": 18457,
+    "CDR2.L": 18457,
+    "FWR3.L": 18457,
+    "CDR3.L": 18457,
+    "FWR4.L": 18457
+  },
+  "scheme": "IMGT",
+  "allowed_species": [
+    "human"
+  ],
+  "packages": {
+    "abnumber": "0.3.2",
+    "anarci": "2020.04.23",
+    "hmmer": "3.3.2"
+  }
+}

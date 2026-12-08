@@ -1,0 +1,9 @@
+{
+  "status": "generated",
+  "model": "LoRA",
+  "total": 1000,
+  "basic_pass": 995,
+  "unique_pairs": 995,
+  "elapsed_seconds": 997.2744956089882,
+  "peak_allocated_gib": 2.460710048675537
+}

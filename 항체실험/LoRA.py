@@ -1184,8 +1184,12 @@ def _analysis_worker(args):
     if args.score_available:
         write_json(output/'incremental_scoring_progress.json',dict(status='cached_only',attempts=len(raw),annotated=len(valid),new_scored=len(tasks),total_cached_pairs=len(scores)))
         print(json.dumps(dict(phase='partial_scoring_ready',attempts=len(raw),cached_pairs=len(scores))),flush=True);return
-    with zipfile.ZipFile(ROOT/'MAGE_ab_generation/MAGE_annotated_training_data.zip') as archive:
-        with archive.open('annotated_training_data.csv') as f: original=list(csv.DictReader(io.TextIOWrapper(f,encoding='utf-8-sig')))
+    if args.original_reference is not None:
+        # 조건 2에서는 기반 모델이 실제로 사전학습한 말뭉치를 original 참조로 쓴다. 역할은 같고 파일만 바뀐다.
+        with Path(args.original_reference).open(encoding='utf-8-sig',newline='') as f: original=list(csv.DictReader(f))
+    else:
+        with zipfile.ZipFile(ROOT/'MAGE_ab_generation/MAGE_annotated_training_data.zip') as archive:
+            with archive.open('annotated_training_data.csv') as f: original=list(csv.DictReader(io.TextIOWrapper(f,encoding='utf-8-sig')))
     references=dict(train85=train_valid,known106=known_valid,original=original)
     add_reference_metrics(valid,references)
     for refname,refrows in references.items():
@@ -1242,7 +1246,8 @@ def _analysis_worker(args):
         prefilter='EOS optional; IMGT VH >= 128 and VL >= 127; score numbered domains' if args.fr4_analysis else 'EOS required',
         min_fraction_subjects=.1,humanness_gate=.7,oasis_workers=args.oasis_workers,packages=packages,
         oasis_db=str(args.oasis_db),oasis_db_bytes=args.oasis_db.stat().st_size,
-        original_data_sha256=sha256(ROOT/'MAGE_ab_generation/MAGE_annotated_training_data.zip'),
+        original_reference=str(args.original_reference) if args.original_reference is not None else 'MAGE_ab_generation/MAGE_annotated_training_data.zip',
+        original_data_sha256=sha256(args.original_reference if args.original_reference is not None else ROOT/'MAGE_ab_generation/MAGE_annotated_training_data.zip'),
         reference_counts={k:len(v) for k,v in references.items()},known_annotation_failures=[r['id'] for r in known_annotated if not r['annotation_pass']],
         original_reference_available_counts={f:sum(bool(r.get(f)) for r in original) for f in ['VH_AA','VL_AA']+[f'{x}.{c}' for c in ('H','L') for x in REGIONS]},
         metrics='Full-chain/raw-region minimum Levenshtein and maximum 1-distance/max_length computed independently; figure F uses region distances to the SAME nearest full-chain reference (per VH/VL), lexicographic sequence tie break',
@@ -1462,6 +1467,7 @@ def build_parser():
     parser.add_argument('--oasis-workers',type=int,default=4)
     parser.add_argument('--campaign-dir',type=Path,default=HERE/'생성결과/PDL1_생성비교_20261111_시드42')
     parser.add_argument('--oasis-db',type=Path,default=HERE/'캐시/분석도구/OASis_9mers_v1.db')
+    parser.add_argument('--original-reference',type=Path,help='original 참조를 기반 모델의 사전학습 말뭉치 CSV로 교체한다(조건 2). 미지정 시 MAGE 원본 학습자료 zip.')
     parser.add_argument('--data',type=Path,default=DEFAULT_DATA)
     parser.add_argument('--split',type=Path,default=DEFAULT_SPLIT)
     parser.add_argument('--run-dir',type=Path,default=DEFAULT_RUN)

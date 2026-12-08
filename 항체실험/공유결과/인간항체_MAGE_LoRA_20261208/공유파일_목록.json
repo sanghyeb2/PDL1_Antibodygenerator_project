@@ -1,0 +1,159 @@
+{
+  "source_campaign": "인간항체_생성비교_20261208_시드42",
+  "base_model": "MAGE retrained on 사람 단백질 표적 18,507쌍 (human_targets_20261207_134208/best_epoch_1)",
+  "scope": "completed generation and sequence-analysis artifacts; structure prediction and docking deferred",
+  "files": {
+    "MAGE/generation_settings.json": {
+      "bytes": 918,
+      "sha256": "7dc11ccf295f6e839382ab5d65152cd797a9ce212a5f9eb1b7847388166d6966"
+    },
+    "MAGE/progress.json": {
+      "bytes": 191,
+      "sha256": "78fe733e7c0c2e23f909409a1c0ab9212e07d7a2a5568d60d9bf777c8af6632c"
+    },
+    "MAGE/raw_candidates.json": {
+      "bytes": 3221692,
+      "sha256": "f5a6afe92d10236aa4e05cf2b34ed35cbc9202e9af80934ca07e112cd3b2c2cc"
+    },
+    "MAGE/runtime_provenance.json": {
+      "bytes": 431,
+      "sha256": "86d601338cccebe1de591dce0313882f7d32822efad0e876903f5070ee9f36b6"
+    },
+    "LoRA/generation_settings.json": {
+      "bytes": 980,
+      "sha256": "ae2d90f4749603b9d2023c00d29f5bf87a7b7e2223e93f7fcc7f42859414a99a"
+    },
+    "LoRA/progress.json": {
+      "bytes": 191,
+      "sha256": "0782099d734ef422ec12813535eaa01cbd88b8446f0c5cfa01fd38d153c814ea"
+    },
+    "LoRA/raw_candidates.json": {
+      "bytes": 3198865,
+      "sha256": "b49ad97b5c1c72013b69b2f3b05b83eb40b9412b7a5304ca12b502667d2ca926"
+    },
+    "LoRA/runtime_provenance.json": {
+      "bytes": 431,
+      "sha256": "86d601338cccebe1de591dce0313882f7d32822efad0e876903f5070ee9f36b6"
+    },
+    "분석/LoRA_선택후보_HCDR3정렬.png": {
+      "bytes": 524906,
+      "sha256": "eda1cf86b4cf272f4ca9c87bd2bd366e658b28f0d3779b42b38c6a733dd90367"
+    },
+    "분석/LoRA_선택후보_HCDR3정렬.txt": {
+      "bytes": 3944,
+      "sha256": "96e3fd2a37b558ca9af17d45cb4c95ef7baa9179429241b36920d7925131a0c3"
+    },
+    "분석/LoRA_선택후보_가까운양성.csv": {
+      "bytes": 1690,
+      "sha256": "499a5f00b3e634c008fe62c3ec409854d489233e94bb440d14b5339d461767a2"
+    },
+    "분석/LoRA_최종후보.csv": {
+      "bytes": 62345,
+      "sha256": "871ab5c2da7502aae0c13eedb38770a31f5424a6df578496062ca052152f6604"
+    },
+    "분석/LoRA_최종후보.fasta": {
+      "bytes": 5677,
+      "sha256": "2dc438143a04f90b281a213cac6a20985ddd34ce03b8fead53c684c1cfb112b5"
+    },
+    "분석/LoRA_최종후보.json": {
+      "bytes": 215212,
+      "sha256": "aa81ab9bf3e13f69449a2cca49abedf7e2213f2a4784ffa00e7aac5c88ee8ac0"
+    },
+    "분석/MAGE_선택후보_HCDR3정렬.png": {
+      "bytes": 524134,
+      "sha256": "f0f5f45e95a2cfae9079212685128129ec23bcf611b4e7bb20456721ed124851"
+    },
+    "분석/MAGE_선택후보_HCDR3정렬.txt": {
+      "bytes": 3949,
+      "sha256": "7ff5347e2575cd870a0d51e478eddbbd525709df23b49ff0f28d1193196287cc"
+    },
+    "분석/MAGE_선택후보_가까운양성.csv": {
+      "bytes": 1741,
+      "sha256": "0ba26e41b8bebd8b0c340155d5adfe8248bdb48f7cc825fb68813391732faafc"
+    },
+    "분석/MAGE_최종후보.csv": {
+      "bytes": 63296,
+      "sha256": "943ba36c63ab70f4f41956324d7d62a6567fabfc4737df09d32d46939234ada7"
+    },
+    "분석/MAGE_최종후보.fasta": {
+      "bytes": 5688,
+      "sha256": "58d367b6a0a8792d69205edd99df6e906ba5bf0d94846a40715d78c195594f6d"
+    },
+    "분석/MAGE_최종후보.json": {
+      "bytes": 216541,
+      "sha256": "aa35bc68daaeaa72709062e2b95483be5619575a02d2c9649c3cc15659417070"
+    },
+    "분석/all_metrics.json": {
+      "bytes": 16183386,
+      "sha256": "052cd93af304754fe57814f6e4a4b5928f54ebdc2b36edeea877745fbb5cfa60"
+    },
+    "분석/analysis_provenance.json": {
+      "bytes": 1950,
+      "sha256": "e98ff0997661ee436b0d96d14cf6c5acd380df80fa6260860a5bda7f0e7ed2b4"
+    },
+    "분석/annotation_settings.json": {
+      "bytes": 191,
+      "sha256": "0eee710fffdfd6e88555ebf3e952aaf90465cf8ee5ba7619a1c89a8c84151122"
+    },
+    "분석/generated_annotated.json": {
+      "bytes": 8691927,
+      "sha256": "bc16f7e2c49d77ff23c0985db8743f8be9295fbcc846f3bf0dd244f82fef39b1"
+    },
+    "분석/known106_annotations.json": {
+      "bytes": 155661,
+      "sha256": "ce5bd537c0570a2b868038fa7374395f5d15c664751b6053b7ef9032c48ef376"
+    },
+    "분석/oasis_pair_cache.json": {
+      "bytes": 481133,
+      "sha256": "25cf712ee7f5250803f971e39b47c47ef31828bb1162101a6d3cd2d92e02c690"
+    },
+    "분석/oasis_settings.json": {
+      "bytes": 497,
+      "sha256": "82204aff2281a34644b91a725e4e7372b2ace831c5e7f6e5513a3e576827a90a"
+    },
+    "분석/stage_summary.json": {
+      "bytes": 2952,
+      "sha256": "3531f5b62c6e3f06790a2c9b6f6e0a1646694d93f170b5e11116dc761db45d31"
+    },
+    "분석/within_generated_diversity.json": {
+      "bytes": 2121,
+      "sha256": "1e819dcb5b2c8ef0ad1377eae6052a1a0ac9dd8a517feff2a1e9d58700135bf8"
+    },
+    "분석/결과_읽는법.md": {
+      "bytes": 2462,
+      "sha256": "df3b0f02aaae43fabf7eacb38ea6a7ad522e3290f66987273b2f02af4e7e3655"
+    },
+    "분석/생성항체_보충분석.png": {
+      "bytes": 277877,
+      "sha256": "2f2d683487c4c0b7ba25d4a2a4a5dbee8ea444862814fa09528b6af021512cad"
+    },
+    "분석/생성항체_보충분석.svg": {
+      "bytes": 70615,
+      "sha256": "c90f80467f6ec52ba5061d534b9cfa323d8f0d2a00d274bbb5ab1432a3f00ff9"
+    },
+    "분석/생성항체_주요분석.png": {
+      "bytes": 568649,
+      "sha256": "4d5b4334cf37efcbb701aba38012cfc0cb0c1e949ffa3f0e2e3d94d192e888d3"
+    },
+    "분석/생성항체_주요분석.svg": {
+      "bytes": 175808,
+      "sha256": "ae5f033626e396996aba8a68f7ba7e5119bb678fca09e262a40138c44c4f38e8"
+    },
+    "분석/전체후보_단계별지표.csv": {
+      "bytes": 3523050,
+      "sha256": "7b7d8bc8c8e04207d6126f6332eed8e8e7a3e56e7fcbd1c1521040c22cd49c74"
+    },
+    "분석/사람표적참조_18507쌍_IMGT주석.json": {
+      "bytes": 846,
+      "sha256": "146c7af2e58f240a842c69d941e121b8e64d58fd520468f041a0df8d4f6e30ad"
+    },
+    "gpu_environment.txt": {
+      "bytes": 84,
+      "sha256": "44ea87e8b31334352084114417579008ca9d7a0857319228fdcbaf3e7452c230"
+    },
+    "실행코드_원본기록.zip": {
+      "bytes": 32229,
+      "sha256": "b16453171f72d65db7b16a06ae59d1d9c95f4584b4c749b704106c6e667ad259"
+    }
+  }
+}

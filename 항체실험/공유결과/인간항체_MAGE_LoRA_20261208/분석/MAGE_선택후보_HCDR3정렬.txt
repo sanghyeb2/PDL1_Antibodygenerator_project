@@ -1,0 +1,99 @@
+MAGE_0141 | Vgene_IGHV3-23_p20 | known: pdl1:7834c30cb3a346b0 | identity=0.583
+target            0 ARQLTLGGSFDY 12
+                  0 ||....||-||| 12
+query             0 ARRHWPGG-FDY 11
+
+MAGE_0244 | Vgene_IGHV3-23_p80 | known: plabdab_candidate:fe0a660f612c28de | identity=0.455
+target            0 AKDTFDYDG-DF 11
+                  0 |.|.|-|-|-|. 12
+query             0 ARDYF-Y-GMDV 10
+
+MAGE_0232 | Vgene_IGHV3-21_p20 | known: plabdab_candidate:6cfa4c2e30099688 | identity=0.467
+target            0 AKDGFYYGSNWY-FDL 15
+                  0 ||.|.|-|---|-||. 16
+query             0 AKPGDY-G---YDFDC 12
+
+MAGE_0382 | Vgene_IGHV3-21_p80 | known: plabdab_candidate:524f6f97e8d06224 | identity=0.462
+target            0 AREADYEVHAFDI 13
+                  0 ||.|..-|..||. 13
+query             0 ARGAGT-VDYFDY 12
+
+MAGE_0015 | Vgene_IGHV5-51_p20 | known: plabdab_candidate:7f51707adf45be8d | identity=0.571
+target            0 ARLYRDLYVSWFAY 14
+                  0 ||.|-|---|.||| 14
+query             0 ARGY-D---SGFAY 10
+
+MAGE_0609 | Vgene_IGHV5-51_p80 | known: plabdab_candidate:524f6f97e8d06224 | identity=0.500
+target            0 ARLGSSGRRAYRYFDY 16
+                  0 ||-|.-|...|--||| 16
+query             0 AR-GA-GTVDY--FDY 12
+
+MAGE_0806 | Vgene_IGHV3-30_p20 | known: plabdab_candidate:194e41239e9b3736 | identity=0.476
+target            0 ARVRTVASWSGDGYYYYGMDV 21
+                  0 ||.----|-||...||--||| 21
+query             0 ARD----S-SGWSRYY--MDV 14
+
+MAGE_0286 | Vgene_IGHV3-30_p80 | known: plabdab_candidate:ab9d18b86b540ca7 | identity=0.500
+target            0 AR-DLYYHYDTDWYFDV 16
+                  0 ||-|...-|---||||| 17
+query             0 ARSDGSS-Y---WYFDV 13
+
+MAGE_0002 | Vgene_IGHV3-48_p20 | known: plabdab_candidate:1b25a87862a69c38 | identity=0.600
+target            0 AR-GTYRFDY  9
+                  0 ||-|.|..|| 10
+query             0 ARLGFYAMDY 10
+
+MAGE_0172 | Vgene_IGHV3-48_p80 | known: pdl1:de68acc5a29b473d | identity=0.500
+target            0 AR-T--L-PLDY  8
+                  0 |.-|--|-|.|| 12
+query             0 ATSTGWLDPVDY 12
+
+MAGE_0986 | known_CDRH3 | known: plabdab_candidate:85ab925689623995 | identity=0.833
+target            0 ARDPIASS-FDY 11
+                  0 |||||.||-||| 12
+query             0 ARDPIYSSYFDY 12
+
+MAGE_0390 | known_CDRH3 | known: plabdab_candidate:1b25a87862a69c38 | identity=0.800
+target            0 ARV-FYAMDY  9
+                  0 ||.-|||||| 10
+query             0 ARLGFYAMDY 10
+
+MAGE_0641 | known_CDRH3 | known: plabdab_candidate:ab9d18b86b540ca7 | identity=0.769
+target            0 ARSY-SSYWYFDL 12
+                  0 |||.-|||||||. 13
+query             0 ARSDGSSYWYFDV 13
+
+MAGE_0733 | known_CDRH3 | known: plabdab_candidate:0085725d56404b62 | identity=0.769
+target            0 ARSYRSGSYAMDY 13
+                  0 ||.||.|.||||| 13
+query             0 ARDYRKGLYAMDY 13
+
+MAGE_0019 | known_CDRH3 | known: plabdab_candidate:85ab925689623995 | identity=0.750
+target            0 ARDRGYSFYFDY 12
+                  0 |||..||.|||| 12
+query             0 ARDPIYSSYFDY 12
+
+MAGE_0313 | known_VH | known: plabdab_candidate:b689a265b82ca7d9 | identity=0.615
+target            0 ARDL--AAS-FDY 10
+                  0 |||.--||.-||| 13
+query             0 ARDQGIAAALFDY 13
+
+MAGE_0463 | known_VH | known: plabdab_candidate:85ab925689623995 | identity=0.583
+target            0 ARDPFGF--FDY 10
+                  0 ||||...--||| 12
+query             0 ARDPIYSSYFDY 12
+
+MAGE_0670 | known_VH | known: pdl1:ee9a794b2fb73b08 | identity=0.667
+target            0 AKTYGYFDV 9
+                  0 ||.||.||. 9
+query             0 AKSYGAFDY 9
+
+MAGE_0701 | known_VH | known: plabdab_candidate:95d7ce02efd1c3b4 | identity=0.667
+target            0 ARHSHYFDY 9
+                  0 ||.-|-||| 9
+query             0 ARW-H-FDY 7
+
+MAGE_0230 | known_VH | known: plabdab_candidate:0085725d56404b62 | identity=0.538
+target            0 ARS-RAGGL-AVDY 12
+                  0 ||.-|.|-|-|.|| 14
+query             0 ARDYRKG-LYAMDY 13

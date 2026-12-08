@@ -1,0 +1,99 @@
+LoRA_0877 | Vgene_IGHV3-23_p20 | known: plabdab_candidate:0ecc204eccc226f3 | identity=0.556
+target            0 AKLTSS-FDY  9
+                  0 ||.-|.-||| 10
+query             0 AKW-SAAFDY  9
+
+LoRA_0363 | Vgene_IGHV3-23_p80 | known: plabdab_candidate:194e41239e9b3736 | identity=0.500
+target            0 ARGFRTSSYYYYYMDV 16
+                  0 ||.....|.||--||| 16
+query             0 ARDSSGWSRYY--MDV 14
+
+LoRA_0818 | Vgene_IGHV1-46_p20 | known: plabdab_candidate:8355b94bda323f51 | identity=0.571
+target            0 ARARLGLSGY-FDY 13
+                  0 ||...|.|.|-||| 14
+query             0 ARSYYGSSPYYFDY 14
+
+LoRA_0846 | Vgene_IGHV1-46_p80 | known: plabdab_candidate:194e41239e9b3736 | identity=0.500
+target            0 ARRSSSSSGA-MDY 13
+                  0 ||.||..|..-||. 14
+query             0 ARDSSGWSRYYMDV 14
+
+LoRA_0087 | Vgene_IGHV1-69_p20 | known: pdl1:ee9a794b2fb73b08 | identity=0.600
+target            0 ARDSHYG-FDY 10
+                  0 |.-|-||-||| 11
+query             0 AK-S-YGAFDY  9
+
+LoRA_0693 | Vgene_IGHV1-69_p80 | known: plabdab_candidate:194e41239e9b3736 | identity=0.500
+target            0 ARGHYYGSWYRWGMDV 16
+                  0 ||...-|-|.|..||| 16
+query             0 ARDSS-G-WSRYYMDV 14
+
+LoRA_0054 | Vgene_IGHV5-51_p20 | known: plabdab_candidate:26f54184226fc662 | identity=0.385
+target            0 AR-L----TNF--  6
+                  0 ||-|----|.|-- 13
+query             0 ARSLLWFSTGFAY 13
+
+LoRA_0601 | Vgene_IGHV5-51_p80 | known: plabdab_candidate:23729e7605e7411e | identity=0.583
+target            0 ARWGRNIDGFDY 12
+                  0 ||.||...||.| 12
+query             0 AREGRSYGGFAY 12
+
+LoRA_0212 | Vgene_IGHV3-21_p20 | known: plabdab_candidate:117dc7086382982d | identity=0.500
+target            0 ARDPNRGLSFAY 12
+                  0 ||..|....||| 12
+query             0 ARGLNWDEKFAY 12
+
+LoRA_0538 | Vgene_IGHV3-21_p80 | known: plabdab_candidate:0085725d56404b62 | identity=0.529
+target            0 ARDLHKVSSSYYYAMDY 17
+                  0 |||..|..--|--|||| 17
+query             0 ARDYRKGL--Y--AMDY 13
+
+LoRA_0441 | known_CDRH3 | known: plabdab_candidate:fe0a660f612c28de | identity=0.818
+target            0 ARDRYYYGMDV 11
+                  0 |||-|.||||| 11
+query             0 ARD-YFYGMDV 10
+
+LoRA_0397 | known_CDRH3 | known: plabdab_candidate:1b25a87862a69c38 | identity=0.800
+target            0 ARGGYYAMDY 10
+                  0 ||.|.||||| 10
+query             0 ARLGFYAMDY 10
+
+LoRA_0867 | known_CDRH3 | known: plabdab_candidate:0aa6ae25b1c146d6 | identity=0.786
+target            0 ARDR-VPGRGAFDI 13
+                  0 .|||-|||.||||| 14
+query             0 VRDRAVPGTGAFDI 14
+
+LoRA_0019 | known_CDRH3 | known: plabdab_candidate:85ab925689623995 | identity=0.750
+target            0 ARDAGYSFYFDY 12
+                  0 |||..||.|||| 12
+query             0 ARDPIYSSYFDY 12
+
+LoRA_0328 | known_CDRH3 | known: plabdab_candidate:629127dd7a2f74a8 | identity=0.727
+target            0 ARDRYYYAMDY 11
+                  0 .||.|||.||| 11
+query             0 VRDPYYYGMDY 11
+
+LoRA_0961 | known_VH | known: plabdab_candidate:1b25a87862a69c38 | identity=0.700
+target            0 AR-GRYHAMDY 10
+                  0 ||-|.|-|||| 11
+query             0 ARLGFY-AMDY 10
+
+LoRA_0180 | known_VH | known: plabdab_candidate:1b25a87862a69c38 | identity=0.600
+target            0 AR-G-YLRDY  8
+                  0 ||-|-|..|| 10
+query             0 ARLGFYAMDY 10
+
+LoRA_0586 | known_VH | known: plabdab_candidate:629127dd7a2f74a8 | identity=0.615
+target            0 ARDLYYYGGYFDY 13
+                  0 .||.||||.--|| 13
+query             0 VRDPYYYGM--DY 11
+
+LoRA_0093 | known_VH | known: plabdab_candidate:8b80cba502decb93 | identity=0.500
+target            0 AKLRHD-FA--LDY 11
+                  0 ||.|..-|.--||| 14
+query             0 AKGRFRYFDWFLDY 14
+
+LoRA_0509 | known_VH | known: pdl1:7834c30cb3a346b0 | identity=0.455
+target            0 ARVG-PAGYDH 10
+                  0 ||..-|.|.|. 11
+query             0 ARRHWPGGFDY 11

@@ -1,0 +1,125 @@
+{
+  "MAGE": {
+    "attempts": 1000,
+    "basic_pass": 962,
+    "annotation_pass": 949,
+    "oas70_pass": 467,
+    "unique_post_pairs": 467,
+    "duplicate_post_attempts": 0,
+    "basic_failure_reasons": {
+      "missing_termination": 20,
+      "invalid_lc_count": 32,
+      "nonstandard_or_missing_chain": 32,
+      "short_vl": 4
+    },
+    "triage_pass_attempts": 314,
+    "triage_unique_pairs": 314,
+    "selected_pairs": 20,
+    "triage_reasons": {
+      "preselection_not_passed": 533,
+      "VH_germline_identity_100": 111,
+      "exact_HCDR3_original": 36,
+      "VH_germline_identity_below_85": 17
+    },
+    "annotation_failure_reasons": {
+      "L:missing_region": 11,
+      "L:short_variable_domain": 11,
+      "H:missing_region": 11
+    },
+    "selection": {
+      "target": 20,
+      "selected": 20,
+      "shortage": 0,
+      "eligible_unique_pairs": 314,
+      "stratified_selected": 10,
+      "top_v_genes": [
+        [
+          "IGHV3-23",
+          131
+        ],
+        [
+          "IGHV3-21",
+          42
+        ],
+        [
+          "IGHV5-51",
+          39
+        ],
+        [
+          "IGHV3-30",
+          29
+        ],
+        [
+          "IGHV3-48",
+          17
+        ]
+      ],
+      "low_n_quantile_rule": "int(n*p)-1; duplicate pair slots not filled"
+    },
+    "median_oasis_before_threshold": 0.6960334928229664,
+    "mean_HCDR3_identity_train85": 0.5485437617582558,
+    "post_exact_pairs_train85": 0,
+    "post_exact_HCDR3_train85": 0,
+    "post_VH_identity_train85_ge90": 105
+  },
+  "LoRA": {
+    "attempts": 1000,
+    "basic_pass": 995,
+    "annotation_pass": 993,
+    "oas70_pass": 567,
+    "unique_post_pairs": 567,
+    "duplicate_post_attempts": 0,
+    "basic_failure_reasons": {
+      "invalid_lc_count": 4,
+      "nonstandard_or_missing_chain": 4,
+      "missing_termination": 2
+    },
+    "triage_pass_attempts": 392,
+    "triage_unique_pairs": 392,
+    "selected_pairs": 20,
+    "triage_reasons": {
+      "preselection_not_passed": 433,
+      "VH_germline_identity_100": 155,
+      "exact_HCDR3_original": 20,
+      "VH_germline_identity_below_85": 7
+    },
+    "annotation_failure_reasons": {
+      "H:missing_region": 2
+    },
+    "selection": {
+      "target": 20,
+      "selected": 20,
+      "shortage": 0,
+      "eligible_unique_pairs": 392,
+      "stratified_selected": 10,
+      "top_v_genes": [
+        [
+          "IGHV3-23",
+          85
+        ],
+        [
+          "IGHV1-46",
+          65
+        ],
+        [
+          "IGHV1-69",
+          57
+        ],
+        [
+          "IGHV5-51",
+          34
+        ],
+        [
+          "IGHV3-21",
+          29
+        ]
+      ],
+      "low_n_quantile_rule": "int(n*p)-1; duplicate pair slots not filled"
+    },
+    "median_oasis_before_threshold": 0.7334074074074073,
+    "mean_HCDR3_identity_train85": 0.5422843964011641,
+    "post_exact_pairs_train85": 0,
+    "post_exact_HCDR3_train85": 0,
+    "post_VH_identity_train85_ge90": 69
+  }
+}
