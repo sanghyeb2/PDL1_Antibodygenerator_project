@@ -1809,10 +1809,20 @@ def plot_poses(rows, destination, profile):
     import numpy as np
     from Bio.PDB import PDBParser
     from Bio.SVDSuperimposer import SVDSuperimposer
-    selected = []
-    for group in ('MAGE', 'LoRA', 'control'):
-        selected.extend(sorted([r for r in rows if r['group'] == group],
-                               key=lambda r:r['cluster_top4_score_mean'])[:2])
+    comparison_ids = (
+        'MAGE_0910', 'LoRA_0109', 'CTRL_atezolizumab',
+        'MAGE_0513', 'LoRA_0242', 'CTRL_durvalumab',
+    )
+    by_id = {row['id']: row for row in rows}
+    main_comparison = profile == 'main' and all(candidate in by_id for candidate in comparison_ids)
+    if main_comparison:
+        # The lower row illustrates the published durvalumab docking-pose comparison.
+        selected = [by_id[candidate] for candidate in comparison_ids]
+    else:
+        selected = []
+        for group in ('MAGE', 'LoRA', 'control'):
+            selected.extend(sorted([r for r in rows if r['group'] == group],
+                                   key=lambda r:r['cluster_top4_score_mean'])[:2])
     if not selected:
         return
     colors = {'A': '#a4adb9', 'H': '#2263b2', 'L': '#0f9c96'}
@@ -1838,7 +1848,7 @@ def plot_poses(rows, destination, profile):
     radius = float(np.max(points.max(axis=0) - points.min(axis=0))) / 2 * 1.05
     cols = min(3, len(parsed))
     nrows = (len(parsed) + cols - 1) // cols
-    fig = plt.figure(figsize=(max(8.4, 4.2 * cols), 4.6 * nrows + 1.0))
+    fig = plt.figure(figsize=(11.7, 7.6) if main_comparison else (max(8.4, 4.2 * cols), 4.6 * nrows + 1.0))
     for index, (row, traces) in enumerate(parsed, 1):
         axis = fig.add_subplot(nrows, cols, index, projection='3d')
         for chain, coords in traces.items():
@@ -1847,14 +1857,32 @@ def plot_poses(rows, destination, profile):
                 axis.plot(*segment.T, color=colors[chain], lw=1.8)
         axis.set(xlim=(center[0]-radius, center[0]+radius), ylim=(center[1]-radius, center[1]+radius),
                  zlim=(center[2]-radius, center[2]+radius))
-        axis.set_box_aspect((1, 1, 1))
+        axis.set_box_aspect((1, 1, 1), zoom=2.1 if main_comparison else 1)
         axis.view_init(elev=18, azim=35)
         axis.set_axis_off()
-        axis.set_title(f"{row['id']}\nCluster score {row['cluster_top4_score_mean']:.1f}", fontsize=10, pad=10)
+        label = row['id']
+        if main_comparison and row['group'] == 'control':
+            label = label.removeprefix('CTRL_').capitalize() + ' (docking)'
+        if main_comparison:
+            axis.text2D(.5, -.015, f"{label}  |  {row['cluster_top4_score_mean']:.1f} a.u.",
+                        ha='center', va='top', transform=axis.transAxes, fontsize=11)
+        else:
+            axis.set_title(f"{label}\nCluster score {row['cluster_top4_score_mean']:.1f}", fontsize=10, pad=10)
     fig.legend([Line2D([0],[0], color=color, lw=3) for color in colors.values()],
-               ['PD-L1', 'VH', 'VL'], loc='lower center', ncol=3, frameon=False)
-    fig.suptitle(f'PD-L1 representative docking poses | {profile}\nC-alpha traces; aligned on common antigen residues', fontsize=11, y=.97)
-    fig.subplots_adjust(top=.78 if nrows == 1 else .87, bottom=.12, hspace=.15)
+               ['PD-L1', 'VH', 'VL'], loc='lower center', ncol=3, frameon=False,
+               bbox_to_anchor=(.5, .035) if main_comparison else None)
+    if main_comparison:
+        fig.suptitle('PD-L1 representative docking poses', fontsize=17, weight='bold', y=.975)
+        for x, label in zip((.23, .52, .81), ('Original MAGE', 'LoRA', 'Positive controls')):
+            fig.text(x, .902, label, ha='center', fontsize=12, weight='bold')
+        fig.text(.05, .84, 'Top-scoring examples and atezolizumab control', fontsize=10)
+        fig.text(.05, .46, 'Examples near the durvalumab docking pose', fontsize=10)
+        fig.text(.5, .022, 'C-alpha traces aligned on PD-L1. The lower row compares predicted docking poses.',
+                 ha='center', fontsize=9)
+        fig.subplots_adjust(left=.08, right=.96, top=.84, bottom=.13, wspace=.05, hspace=.22)
+    else:
+        fig.suptitle(f'PD-L1 representative docking poses | {profile}\nC-alpha traces; aligned on common antigen residues', fontsize=11, y=.97)
+        fig.subplots_adjust(top=.78 if nrows == 1 else .87, bottom=.12, hspace=.15)
     for extension in ('png', 'svg'):
         fig.savefig(destination / f'representative_poses.{extension}', dpi=220, bbox_inches='tight')
     plt.close(fig)
