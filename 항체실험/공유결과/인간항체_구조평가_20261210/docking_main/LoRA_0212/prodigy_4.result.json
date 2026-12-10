@@ -1,0 +1,13 @@
+{
+  "signature": {
+    "pdb_sha256": "64016e6351e39c30708304bd714d2523e8c12df3734671dcbe688cbabecf1ea5",
+    "selection": [
+      "H,L",
+      "A"
+    ],
+    "temperature_C": 25,
+    "cutoff_A": 5.5
+  },
+  "deltaG_kcal_mol": -12.4,
+  "estimated_Kd_M": 7.5e-10
+}

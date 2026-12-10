@@ -1,0 +1,61 @@
+{
+  "seed": 42,
+  "sampling": 1000,
+  "refine": 100,
+  "ncores_per_candidate": 6,
+  "parallel_workers": 4,
+  "profile": "main",
+  "worker_order": {
+    "worker_0": [
+      "MAGE_0141",
+      "MAGE_0015",
+      "MAGE_0002",
+      "MAGE_0641",
+      "MAGE_0463",
+      "LoRA_0877",
+      "LoRA_0087",
+      "LoRA_0212",
+      "LoRA_0867",
+      "LoRA_0180",
+      "CTRL_atezolizumab"
+    ],
+    "worker_1": [
+      "MAGE_0244",
+      "MAGE_0609",
+      "MAGE_0172",
+      "MAGE_0733",
+      "MAGE_0670",
+      "LoRA_0363",
+      "LoRA_0693",
+      "LoRA_0538",
+      "LoRA_0019",
+      "LoRA_0586",
+      "CTRL_durvalumab"
+    ],
+    "worker_2": [
+      "MAGE_0232",
+      "MAGE_0806",
+      "MAGE_0986",
+      "MAGE_0019",
+      "MAGE_0701",
+      "LoRA_0818",
+      "LoRA_0054",
+      "LoRA_0441",
+      "LoRA_0328",
+      "LoRA_0093"
+    ],
+    "worker_3": [
+      "MAGE_0382",
+      "MAGE_0286",
+      "MAGE_0390",
+      "MAGE_0313",
+      "MAGE_0230",
+      "LoRA_0846",
+      "LoRA_0601",
+      "LoRA_0397",
+      "LoRA_0961",
+      "LoRA_0509"
+    ]
+  },
+  "note": "조건 1(main)은 후보를 순차로 돌렸고 조건 2는 같은 예산·시드로 4병렬 실행했다. 후보당 자원(ncores 6)과 샘플링/정제 예산은 동일하다."
+}

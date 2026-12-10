@@ -23,7 +23,7 @@ import urllib.request
 from datetime import datetime, timezone
 
 HERE = Path(__file__).resolve().parent
-SOURCE = HERE / '공유결과' / 'PDL1_MAGE_LoRA_20261114'
+SOURCE = Path(os.environ.get('PDL1_STRUCTURE_SOURCE', HERE / '공유결과' / 'PDL1_MAGE_LoRA_20261114'))
 OUTPUT = Path(os.environ.get('PDL1_STRUCTURE_OUTPUT', HERE / '구조결과' / 'PDL1_40쌍_대조군_20261114_시드42'))
 ENV = Path(os.environ.get('PDL1_STRUCTURE_ENV', '/root/.cache/pdl1-structure'))
 
